@@ -142,6 +142,39 @@ namespace LittleCoal
                 Render(g,room,team);
                 sample.Save("tests/house.png",ImageFormat.Png);
             }
+            // Four random tree crowns side by side: shows the irregular Minecraft-style silhouette.
+            using(var sheet=new Bitmap(4*420,470))
+            using(var sg=Graphics.FromImage(sheet))
+            {
+                sg.Clear(Color.FromArgb(14,29,64));
+                int[] tseeds={11,12,13,14};
+                for(int i=0;i<tseeds.Length;i++)
+                {
+                    var grove=new Studio(new Rectangle(0,0,900,620),1.15,7);
+                    grove.Sofa=false;
+                    Plot tree=grove.Plots[0];
+                    tree.Design(new Random(tseeds[i]),2);
+                    while(tree.Plan.Count>0) tree.Commit();
+                    using(var bmp=new Bitmap(900,620))
+                    using(var g=Graphics.FromImage(bmp))
+                    {
+                        g.Clear(Color.FromArgb(14,29,64));
+                        Decor.Draw(g,grove);
+                        int unit=grove.Unit;
+                        int x=(int)tree.Start, y=grove.Area.Bottom-9*unit;
+                        int cx=Math.Max(0,x-4), cy=Math.Max(0,y-4);
+                        int cw=Math.Min(unit*9+8,900-cx), ch=Math.Min(unit*10+8,620-cy);
+                        using(var crop=bmp.Clone(new Rectangle(cx,cy,cw,ch),PixelFormat.Format32bppArgb))
+                        {
+                            sg.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                            sg.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                            float sc=Math.Min(420f/cw,470f/ch);
+                            sg.DrawImage(crop,i*420,(470-ch*sc)/2,cw*sc,ch*sc);
+                        }
+                    }
+                }
+                sheet.Save("tests/trees.png",ImageFormat.Png);
+            }
             var path=new Studio(new Rectangle(0,0,1080,186),1.33,1);
             path.Sofa=false;
             var walkers=Create(path);
