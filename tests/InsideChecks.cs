@@ -94,17 +94,35 @@ namespace LittleCoal
             Check(p.InWindow && !p.OnShelf && p.StandingOn==a.Id,"finish vault in original window");
             Map(p,b,a);
             Check(p.EnterWindow(),"transfer between interiors");
-            Advance(p,650,b,a);
+            Advance(p,1800,b,a);
             Check(p.InWindow && p.StandingOn==b.Id && p.Y==694,"arrive in second window");
             p.Home();
             Map(p,a);
+            Check(p.EnterWindow(),"enter from taskbar");
+            bool climbed=false,airborne=false,sawClimb=true;
+            double prev=p.Y,climbStep=0;
+            for(int i=0;i<4000 && !p.InWindow;i++)
+            {
+                Advance(p,1,a);
+                if(p.Action==Act.Climb)
+                {
+                    climbed=true;
+                    if(p.Air) airborne=true;
+                    climbStep=Math.Max(climbStep,Math.Abs(p.Y-prev));
+                }
+                prev=p.Y;
+            }
+            Check(climbed && sawClimb && !airborne,"climb the window edge instead of jumping");
+            Check(climbStep>0 && climbStep<3.0*Math.Max(1,p.Scale),"climb moves steadily");
+            Check(p.InWindow && p.StandingOn==a.Id && Math.Abs(p.Y-614)<1,"climb ends on the window floor");
+            p.Home();
+            Map(p,a);
             p.EnterWindow();
-            for(int i=0;i<800 && !p.Air;i++) Advance(p,1,a);
-            double early=p.Y;
-            Advance(p,5,a);
-            Check(p.Air && early-p.Y<100,"continuous takeoff from taskbar");
-            Advance(p,220);
-            Check(!p.Travelling && !p.InWindow && p.Y==800,"target closed while entering");
+            for(int i=0;i<4000 && p.Action!=Act.Climb;i++) Advance(p,1,a);
+            Check(p.Action==Act.Climb,"climbing begins on the way up");
+            Map(p);
+            Advance(p,400);
+            Check(!p.Travelling && !p.InWindow && p.Y==800,"target closed while climbing");
             p=new Pet(area,1,81,2);
             bool arrived=false,left=false;
             for(int i=0;i<1000;i++)

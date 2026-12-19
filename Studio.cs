@@ -5,7 +5,8 @@ using System.Drawing;
 namespace LittleCoal
 {
     enum Block { Air, Dirt, Grass, Stone, Timber, Plank, Glass, Roof, Brick, Leaf, Lamp, Door, DoorTop, Gem,
-        Pick, Book, NetherWart, Bench, Furnace, Shelf, Apple, GrassTop, TimberTop }
+        Pick, Book, NetherWart, Bench, Furnace, Shelf, Apple, GrassTop, TimberTop,
+        WhiteWool, WhiteTerracotta, StrippedOak, DarkOak, DarkOakLog, Birch }
     struct Piece
     {
         public int Col,Row,Layer;
@@ -168,7 +169,7 @@ namespace LittleCoal
                         }
                 if(front==0 && mid[center,h]) Add(center,h,Front,Block.Leaf);
             }
-            else
+            else if(kind==3)
             {
                 // Tower: facade and crown in front, two darker crown tiers peeking out above and between.
                 int height=rng.Next(4,7);
@@ -184,6 +185,68 @@ namespace LittleCoal
                 Add(3,height+2,Mid,baseBlock); Add(5,height+2,Mid,baseBlock);
                 for(int i=3;i<=5;i++) Add(i,height+2,Back,Block.Stone);
                 Add(4,height+3,Back,baseBlock);
+            }
+            else if(kind==4)
+            {
+                // Plains white-walled cottage: stripped-oak corners, stone footing, white terracotta walls.
+                int width=7, left=1, door=mirror?1:5;
+                for(int j=0;j<3;j++)
+                    for(int k=0;k<width;k++)
+                    {
+                        int x=j%2==0?k:width-1-k;
+                        Block b=x==0 || x==width-1 ? Block.StrippedOak :
+                            x==door ? (j==0?Block.Door:Block.DoorTop) :
+                            j==0 ? (x==3?Block.Bench:Block.Stone) :
+                            x==2 || x==4 ? Block.Glass : Block.WhiteTerracotta;
+                        Add(left+x,j,Front,b);
+                    }
+                Block roof=mirror?Block.Roof:Block.Brick;
+                for(int x=left-1;x<=left+width;x++) Add(x,3,Front,roof);
+                for(int x=left;x<=left+width-1;x++) Add(x,4,Front,x==left+3?Block.Lamp:roof);
+                for(int j=0;j<3;j++)
+                    for(int k=1;k<width-1;k++) Add(left+k,j,Back,Block.WhiteTerracotta);
+                for(int x=left+1;x<=left+width-2;x++) Add(x,5,Mid,roof);
+                for(int x=left+2;x<=left+width-3;x++) Add(x,6,Back,roof);
+            }
+            else if(kind==5)
+            {
+                // Watchtower: dark-oak frame on a cobblestone footing, birch walls, open top deck.
+                for(int j=0;j<6;j++)
+                    for(int k=0;k<5;k++)
+                    {
+                        int x=j%2==0?k:4-k;
+                        Block b=x==0 || x==4 ? Block.DarkOakLog :
+                            x==2 && j<=1 ? (j==0?Block.Door:Block.DoorTop) :
+                            j==0 ? Block.Stone :
+                            j==3 ? Block.DarkOak :
+                            x==2 && (j==2 || j==4) ? Block.Glass : Block.Birch;
+                        Add(2+x,j,Front,b);
+                    }
+                for(int i=1;i<=7;i++) Add(i,6,Front,Block.Stone);
+                Add(1,7,Front,Block.DarkOak); Add(3,7,Front,Block.DarkOak); Add(4,7,Front,Block.Lamp);
+                Add(5,7,Front,Block.DarkOak); Add(7,7,Front,Block.DarkOak);
+                for(int i=2;i<=6;i++) Add(i,6,Mid,Block.Stone);
+                for(int i=3;i<=5;i++) Add(i,6,Back,Block.Stone);
+                Add(2,7,Mid,Block.DarkOak); Add(6,7,Mid,Block.DarkOak); Add(4,7,Back,Block.DarkOak);
+            }
+            else
+            {
+                // Tent: white wool A-frame with dark-oak posts, lamp posts and a crafting table.
+                Add(1,0,Front,Block.DarkOakLog); Add(7,0,Front,Block.DarkOakLog);
+                Add(2,0,Front,Block.WhiteWool); Add(3,0,Front,Block.WhiteWool);
+                Add(4,0,Front,Block.Glass); Add(5,0,Front,Block.WhiteWool); Add(6,0,Front,Block.Bench);
+                Add(1,1,Front,Block.DarkOakLog); Add(7,1,Front,Block.DarkOakLog);
+                Add(2,1,Front,Block.WhiteWool); Add(3,1,Front,Block.WhiteWool);
+                Add(4,1,Front,Block.Glass); Add(5,1,Front,Block.WhiteWool); Add(6,1,Front,Block.WhiteWool);
+                for(int i=2;i<=6;i++) Add(i,2,Front,Block.WhiteWool);
+                for(int i=3;i<=5;i++) Add(i,3,Front,Block.WhiteWool);
+                Add(4,4,Front,Block.WhiteWool);
+                Add(1,2,Front,Block.Lamp); Add(7,2,Front,Block.Lamp);
+                for(int i=3;i<=5;i++) Add(i,2,Mid,Block.WhiteWool);
+                Add(4,3,Mid,Block.WhiteWool);
+                for(int i=2;i<=6;i++) Add(i,0,Back,Block.WhiteTerracotta);
+                for(int i=3;i<=5;i++) Add(i,1,Back,Block.WhiteTerracotta);
+                Add(4,2,Back,Block.WhiteTerracotta);
             }
             if(Built.Count==0) Anchor=Pending;
         }
@@ -316,8 +379,8 @@ namespace LittleCoal
             {
                 Site=plot;
                 Site.Worker=this;
-                int style=Site.Style<0 ? (Room.Plots.IndexOf(Site)==0?0:Room.Rng.Next(1,4))
-                    : (Site.Style+Room.Rng.Next(1,4))%4;
+                int style=Site.Style<0 ? (Room.Plots.IndexOf(Site)==0?0:Room.Rng.Next(1,7))
+                    : (Site.Style+Room.Rng.Next(1,7))%7;
                 Site.Design(Room.Rng,style);
             }
             firstVisit=false;

@@ -91,7 +91,7 @@ namespace LittleCoal
             team[3].Release(0,0);
             room.Clear();
             Verify(room.Plots.TrueForAll(s=>s.Built.Count==0 && s.Plan.Count==0),"clear scene");
-            for(int i=0;i<4;i++)
+            for(int i=0;i<7;i++)
             {
                 Plot site=room.Plots[0];
                 site.Design(room.Rng,i);

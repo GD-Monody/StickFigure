@@ -12,7 +12,7 @@ namespace LittleCoal
         public bool CanEnter {
             get {
                 double x;
-                return Member>=0 && !Air && Action!=Act.Held && PickInside(out x).Valid;
+                return Member>=0 && !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickInside(out x).Valid;
             }
         }
 
@@ -91,7 +91,7 @@ namespace LittleCoal
 
         public bool EnterWindow()
         {
-            if(Member<0 || Air || Action==Act.Held) return false;
+            if(Member<0 || Air || Action==Act.Held || Action==Act.Climb || Action==Act.Windup) return false;
             double x;
             Ledge floor=PickInside(out x);
             if(!floor.Valid) return false;

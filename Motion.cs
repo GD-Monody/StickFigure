@@ -4,7 +4,7 @@ using System.Drawing;
 namespace LittleCoal
 {
     enum Act { Idle, Walk, Wave, Reach, Sit, Sleep, Snack, Jump, Flip, Fall, Held, Land, Lineup, HighFive, Windup, Stretch, Perch, Lounge, Work, Look, BalancePose, Yawn, Think, Dance, Clap,
-        Bow, Salute, Scratch, Cheer, Point, ShadowBox, Kick, March, Cartwheel, Roll, Handstand }
+        Bow, Salute, Scratch, Cheer, Point, ShadowBox, Kick, March, Cartwheel, Roll, Handstand, Climb }
 
     // Positions and velocities are in desktop pixels. The rig uses scale-independent units.
     sealed partial class Pet
@@ -59,6 +59,8 @@ namespace LittleCoal
             StopActivity();
             Leave();
             CancelTrip();
+            pendingTrip=new Ledge();
+            tripRetries=0;
             nextVisit=Time+4+Math.Max(0,Member)*2.35;
             Rest = Follow = Stay = false;
             X = Area.Left + Area.Width * .74;
@@ -132,6 +134,8 @@ namespace LittleCoal
             afterLanding=null;
             Leave();
             CancelTrip();
+            pendingTrip=new Ledge();
+            tripRetries=0;
             Rest = false;
             VX = VY = 0;
             Change(Act.Held, 0);
@@ -156,11 +160,13 @@ namespace LittleCoal
                 return;
             }
             CancelTrip();
+            pendingTrip=new Ledge();
+            tripRetries=0;
             VX = VY = 0;
             if (action == Act.Flip || action == Act.Jump)
             {
                 double ceiling=InWindow?support.Frame.Top:Area.Top;
-                double height = Math.Min(action == Act.Flip ? 136 : 76, (Y - ceiling) / Scale - 108);
+                double height = Math.Min(action == Act.Flip ? 92 : 58, (Y - ceiling) / Scale - 108);
                 if (height < 45) { Change(Act.Wave, 1.6); return; }
                 jumpVelocity=-Math.Sqrt(2*1480*height);
                 jumpKind=action;
@@ -346,9 +352,10 @@ namespace LittleCoal
             if(!hit && Y<Area.Bottom) return;
             support=hit?below:new Ledge();
             Y=hit?below.Top:Area.Bottom;
-            if(hit && destination.Valid) X=destinationX;
+            bool mid=tripDropShelf;
+            if(hit && destination.Valid && !mid) X=destinationX;
             if(hit) nextVisit=Time+8+random.NextDouble()*9;
-            CancelTrip();
+            if(!mid) CancelTrip();
             Impact = Limit(VY / Scale / 700, .28, 1);
             Dust = .33;
             VX = VY = 0;
@@ -382,6 +389,7 @@ namespace LittleCoal
             }
             else stillTime += dt;
             if (Action == Act.Held) return;
+            if (Action == Act.Climb) { ClimbStep(); return; }
             if (Air) { Fly(dt); return; }
             X = Limit(X, Left, Right);
             if (support.Valid && (OnShelf || support.Control) && !support.Contains(X,0))
@@ -398,6 +406,8 @@ namespace LittleCoal
             if (Action == Act.Land)
             {
                 if(Age<duration) return;
+                if(pendingTrip.Valid) { ResumePendingTrip(); return; }
+                tripRetries=0;
                 if(afterLanding.HasValue)
                 {
                     Act next=afterLanding.Value;
@@ -405,6 +415,7 @@ namespace LittleCoal
                     Command(next);
                     return;
                 }
+                if(destination.Valid) { tripDropShelf=false; AdvanceTrip(); return; }
                 if(InWindow && !Stay && !Rest && !Follow)
                 {
                     Stroll(.9);
@@ -468,6 +479,8 @@ namespace LittleCoal
                 {
                     VX = 0;
                     if (approaching) { PrepareTrip(); return; }
+                    if (climbWalk) { StepOffShelf(); return; }
+                    if (tripWalk) { FinishTripWalk(); return; }
                     if(Member>=0 && !Busy)
                     {
                         StopPose=Drawing.Sample(this);

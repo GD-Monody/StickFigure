@@ -21,7 +21,10 @@ namespace LittleCoal
             {Block.Book,"item/book"}, {Block.NetherWart,"item/nether_wart"},
             {Block.Bench,"block/crafting_table_front"}, {Block.Furnace,"block/furnace_front"},
             {Block.Shelf,"block/bookshelf"}, {Block.Apple,"item/apple"},
-            {Block.GrassTop,"block/grass_block_top"}, {Block.TimberTop,"block/oak_log_top"}
+            {Block.GrassTop,"block/grass_block_top"}, {Block.TimberTop,"block/oak_log_top"},
+            {Block.WhiteWool,"block/white_wool"}, {Block.WhiteTerracotta,"block/white_terracotta"},
+            {Block.StrippedOak,"block/stripped_oak_log"}, {Block.DarkOak,"block/dark_oak_planks"},
+            {Block.DarkOakLog,"block/dark_oak_log"}, {Block.Birch,"block/birch_planks"}
         };
         static readonly Dictionary<Block,Bitmap> cache=new Dictionary<Block,Bitmap>();
         public static readonly string Source;

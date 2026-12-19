@@ -67,7 +67,7 @@ namespace LittleCoal
             {
                 Assert(p.VisitWindow(),"plan trip "+n);
                 int steps=0;
-                while(p.Travelling && steps++<900) Sim(p,two,1);
+                while(p.Travelling && steps++<2600) Sim(p,two,1);
                 Assert(p.StandingOn.ToInt32()==1+n%2,"land on intended window "+n);
                 Sim(p,two,45);
             }
@@ -75,9 +75,9 @@ namespace LittleCoal
             Sim(p,two,130);
             Assert(!p.OnShelf && p.Y==800,"manual return ignores intervening windows");
             p.VisitWindow();
-            for(int i=0;!p.Air && i<600;i++) Sim(p,two,1);
-            Sim(p,new Ledge[0],240);
-            Assert(!p.Travelling && !p.OnShelf && p.Y==800,"destination closed in flight");
+            for(int i=0;i<900 && p.Action!=Act.Climb;i++) Sim(p,two,1);
+            Sim(p,new Ledge[0],260);
+            Assert(!p.Travelling && !p.OnShelf && p.Y==800,"destination closed while climbing");
             var free=new Pet(area,1,54,0);
             bool first=false,second=false;
             for(int i=0;i<900;i++)

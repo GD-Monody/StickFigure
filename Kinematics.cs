@@ -433,6 +433,29 @@ namespace LittleCoal
                     gesture=0;
                 }
             }
+            else if(act==Act.Climb)
+            {
+                // Profile view against a wall on the right: hands and feet alternate upward,
+                // then the body leans over the lip to climb onto the ledge.
+                double c=a*8.5, rise=Sin(c), alt=Math.Cos(c);
+                double k=p.climbMantleTime>0 ? Pet.Limit(Ease((a-p.climbUpTime)/p.climbMantleTime),0,1) : 0;
+                hip.X-=2*k;
+                hip.Y+=.8*rise*(1-k);
+                back.X+=2.2+1.0*alt;
+                back.X=back.X+(20-back.X)*k;
+                back.Y=back.Y+(-25-back.Y)*k;
+                neck.X+=3.0;
+                neck.X=neck.X+(8-neck.X)*k;
+                rh=Mix(rh,new V(12+1.0*alt,-21+5*rise),1);
+                rh=Mix(rh,new V(14,12),k);
+                lh=Mix(lh,new V(12-1.0*alt,-21-5*rise),1);
+                lh=Mix(lh,new V(15,9),k);
+                lf=Mix(lf,new V(10-2*alt,-15-8*Math.Max(0,rise)),1);
+                lf=Mix(lf,new V(-4,-3),k);
+                rf=Mix(rf,new V(10+2*alt,-15-8*Math.Max(0,-rise)),1);
+                rf=Mix(rf,new V(6,-6),k);
+                relaxed=.15;
+            }
             else if(act==Act.Held)
             {
                 double swing=Pet.Limit(p.Swing*p.Facing,-1,1);

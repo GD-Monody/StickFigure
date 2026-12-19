@@ -112,7 +112,7 @@ namespace LittleCoal
                     g.RotateTransform((float)(360*Ease((u-(roll?.05:.06))/(roll?.9:.86))));
                     g.TranslateTransform(0,(float)-pivot);
                 }
-                else if (!pet.Air && act!=Act.Held)
+                else if (!pet.Air && act!=Act.Held && act!=Act.Climb)
                     Oval(g,Color.FromArgb(43,15,20,35),new V(0,-1.7),25+sit*5,2.8);
                 head=DrawMember(g,pet,ref snack);
             }
