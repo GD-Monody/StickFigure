@@ -1,0 +1,13 @@
+# 构建产物
+*.exe
+*.pdb
+bin/
+obj/
+dist/StickFigure.exe
+tests/_*
+
+# 本地杂项
+.vs/
+*.user
+*.log
+~$*

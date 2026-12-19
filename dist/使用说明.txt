@@ -1,0 +1,9 @@
+五色火柴人 · 便携版
+
+当前运行目录：D:\应用\五色火柴人
+这个文件夹里放着 StickFigure.exe、FiveColors.ico 和使用说明.txt。桌面“五色火柴人”快捷方式已指向这里的 StickFigure.exe，图标用同目录的 FiveColors.ico，直接从桌面快捷方式或这个文件夹启动即可。
+
+更新版本时，把工作区里新编译的 StickFigure.exe 复制到这里覆盖；同时留一份到工作区的 dist 文件夹。
+
+为什么不能留在 D:\DeepSeek-Harness\StickFigure 里直接运行
+DSH 受限文件策略会给工作区目录打上“低完整性级别”标签。实测 Windows 会把这类目录里的文件归入 Internet 区域（MapUrlToZone 返回 3），即使用户文件没有 Zone.Identifier 流。资源管理器双击该目录里的 exe 会因此进入 SmartScreen 应用信誉检查，未签名的新构建会被拦截，旧程序在接入工作区后同样会被拦截。复制到普通目录后，文件继承该目录的普通完整性级别，双击不再弹窗。

@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.IO.Compression;
+
+namespace LittleCoal
+{
+    // Read only PNG entries from a local Java Edition installation, never load
+    // game code. Detach the bitmaps before closing the archive and its streams.
+    static class MinecraftArt
+    {
+        internal static readonly Dictionary<Block,string> Paths=new Dictionary<Block,string> {
+            {Block.Dirt,"block/dirt"}, {Block.Grass,"block/grass_block_side"},
+            {Block.Stone,"block/cobblestone"}, {Block.Timber,"block/oak_log"},
+            {Block.Plank,"block/oak_planks"}, {Block.Glass,"block/glass"},
+            {Block.Roof,"block/spruce_planks"}, {Block.Brick,"block/bricks"},
+            {Block.Leaf,"block/flowering_azalea_leaves"}, {Block.Lamp,"block/glowstone"},
+            {Block.Door,"block/oak_door_bottom"}, {Block.DoorTop,"block/oak_door_top"},
+            {Block.Gem,"block/diamond_ore"}, {Block.Pick,"item/diamond_pickaxe"},
+            {Block.Book,"item/book"}, {Block.NetherWart,"item/nether_wart"},
+            {Block.Bench,"block/crafting_table_front"}, {Block.Furnace,"block/furnace_front"},
+            {Block.Shelf,"block/bookshelf"}, {Block.Apple,"item/apple"},
+            {Block.GrassTop,"block/grass_block_top"}, {Block.TimberTop,"block/oak_log_top"}
+        };
+        static readonly Dictionary<Block,Bitmap> cache=new Dictionary<Block,Bitmap>();
+        public static readonly string Source;
+        public static bool Ready {get{return Source!=null;}}
+        public static Bitmap Get(Block tile) { return cache[tile]; }
+
+        static MinecraftArt()
+        {
+            string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),".minecraft","versions");
+            try
+            {
+                if(!Directory.Exists(root)) return;
+                var dirs=new List<string>{Path.Combine(root,"26.2")};
+                foreach(string dir in Directory.GetDirectories(root))
+                    if(!dirs.Contains(dir)) dirs.Add(dir);
+                foreach(string dir in dirs)
+                {
+                    string file=Path.Combine(dir,Path.GetFileName(dir)+".jar");
+                    if(File.Exists(file) && TryRead(file)) {Source=file;return;}
+                }
+            }
+            catch(IOException) {}
+            catch(UnauthorizedAccessException) {}
+        }
+
+        static bool TryRead(string file)
+        {
+            try
+            {
+                using(var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite | FileShare.Delete))
+                using(var jar=new ZipArchive(stream,ZipArchiveMode.Read))
+                {
+                    foreach(var pair in Paths)
+                    {
+                        var entry=jar.GetEntry("assets/minecraft/textures/"+pair.Value+".png");
+                        if(entry==null || entry.Length>1024*1024) return false;
+                        using(var input=entry.Open())
+                        using(var data=new MemoryStream())
+                        {
+                            input.CopyTo(data);
+                            data.Position=0;
+                            using(var raw=new Bitmap(data))
+                            {
+                                if(raw.Width!=raw.Height || raw.Width>256) return false;
+                                cache.Add(pair.Key,(Bitmap)raw.Clone());
+                            }
+                        }
+                    }
+                }
+                return true;
+            }
+            catch(IOException) {}
+            catch(UnauthorizedAccessException) {}
+            catch(InvalidDataException) {}
+            catch(ArgumentException) {}
+            finally
+            {
+                if(cache.Count!=Paths.Count)
+                {
+                    foreach(var img in cache.Values) img.Dispose();
+                    cache.Clear();
+                }
+            }
+            return false;
+        }
+    }
+}

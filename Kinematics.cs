@@ -1,0 +1,435 @@
+using System;
+
+namespace LittleCoal
+{
+    // Coordinates are local to the root, in the direction of travel, with y=0 at the ground.
+    struct Pose
+    {
+        public V Head,Chest,Hip,LeftArm,LeftHand,RightArm,RightHand,LeftKnee,LeftFoot,RightKnee,RightFoot;
+
+        static void Reverse(ref V a,ref V b)
+        {
+            V swap=a;
+            a=new V(-b.X,b.Y);
+            b=new V(-swap.X,swap.Y);
+        }
+        public void Mirror()
+        {
+            Hip.X=-Hip.X;
+            Chest.X=-Chest.X;
+            Head.X=-Head.X;
+            Reverse(ref LeftArm,ref RightArm);
+            Reverse(ref LeftHand,ref RightHand);
+            Reverse(ref LeftKnee,ref RightKnee);
+            Reverse(ref LeftFoot,ref RightFoot);
+        }
+    }
+
+    static partial class Drawing
+    {
+        static readonly double[] tilt={6,3,7,5,2};
+        static readonly double[] armDelay={.08,-.06,.16,.32,.12};
+        static readonly double[] bounce={2.7,3.3,2.45,1.7,2.1};
+        static readonly double[] breathRate={3.7,3.4,3.1,2.7,3.05};
+
+        static double Beat(double t,double start,double peak,double release,double end)
+        {
+            return Ease((t-start)/(peak-start))*Ease((end-t)/(end-release));
+        }
+
+        // A stride has two steps. During support x decreases exactly by the distance
+        // traveled by the root. A cubic swing matches that velocity at both ends.
+        internal static V Foot(double phase,double length,bool run)
+        {
+            double q=phase%2, stance=run?.68:1.0;
+            double x=(stance*.5-q)*length, y=-2.75;
+            if(q>stance)
+            {
+                double u=(q-stance)/(2-stance);
+                x+=2*length*Ease(u);
+                double arc=Sin(Math.PI*u);
+                y-=(run?22:10)*arc*arc*(1.15-.6*u);
+                if(run) x-=8*arc*arc;
+            }
+            return new V(x,y);
+        }
+
+        static V StepFoot(Pet p,double phase,int leg)
+        {
+            double stance=p.Running?.68:1.0;
+            double q=phase%2;
+            double step=Math.Floor(phase/2)*2-leg;
+            // Each touchdown has a small, persistent stride variation. Only
+            // interpolate between footprints while this foot is off the ground.
+            double seed=p.Member*2.38+step*2.15;
+            double f=Ease((q-stance)/(2-stance));
+            V point=Foot(phase,p.StepLength,p.Running);
+            point.X+=1.85*((1-f)*Sin(seed)+f*Sin(seed+4.3));
+            if(q>stance)
+            {
+                double swing=(q-stance)/(2-stance);
+                double roll=Sin(swing*Math.PI);
+                point.X-=roll*roll*(p.Tiptoe?6:2.5)*Sin(swing*2*Math.PI);
+                point.Y-=(p.Tiptoe?10:1.7)*roll*roll*(1+.3*Sin(seed));
+            }
+            return point;
+        }
+
+        static V SwingHand(double angle,bool run,double strength,double bias)
+        {
+            // The elbow leads the wrist. It folds on the forward stroke, then
+            // opens as the hand trails past the hip.
+            double s=Sin(angle), bend=run?1.36:.38;
+            double upper=(run?.96:.62)*strength*s-bend*.55+bias;
+            double lower=(run?.83:.58)*strength*Sin(angle-.46)+bend*.45+.24*s+bias;
+            return new V(15*(Sin(upper)+Sin(lower)),15*(Math.Cos(upper)+Math.Cos(lower)));
+        }
+
+        static Pose BlendPose(Pose from,Pose to,double f)
+        {
+            to.Hip=Mix(from.Hip,to.Hip,f);
+            to.Chest=Mix(from.Chest,to.Chest,f);
+            to.Head=Mix(from.Head,to.Head,f);
+            to.LeftArm=Mix(from.LeftArm,to.LeftArm,f);
+            to.RightArm=Mix(from.RightArm,to.RightArm,f);
+            to.LeftHand=Mix(from.LeftHand,to.LeftHand,f);
+            to.RightHand=Mix(from.RightHand,to.RightHand,f);
+            to.LeftKnee=Mix(from.LeftKnee,to.LeftKnee,f);
+            to.RightKnee=Mix(from.RightKnee,to.RightKnee,f);
+            to.LeftFoot=Mix(from.LeftFoot,to.LeftFoot,f);
+            to.RightFoot=Mix(from.RightFoot,to.RightFoot,f);
+            return to;
+        }
+
+        static Pose Lineup(int m,double t)
+        {
+            V breath=new V(0,.85*Sin(t*3));
+            return new Pose {
+                Head=Reference(m,0)+breath,Chest=Reference(m,1)+breath,Hip=Reference(m,2),
+                LeftArm=Reference(m,3)+breath,LeftHand=Reference(m,4)+breath,
+                RightArm=Reference(m,5)+breath,RightHand=Reference(m,6)+breath,
+                LeftKnee=Reference(m,7),LeftFoot=Reference(m,8),
+                RightKnee=Reference(m,9),RightFoot=Reference(m,10)
+            };
+        }
+
+        internal static Pose Sample(Pet p)
+        {
+            int m=p.Member;
+            Act act=p.Action;
+            double a=p.Age, t=p.Time+1.37*m, u=p.Progress;
+            bool sleep=act==Act.Sleep, walk=act==Act.Walk, run=walk && p.Running;
+            double breath=Sin(t*(sleep?1.9:breathRate[m]));
+            double shift=1.55*Sin(1.4*t)+.48*Sin(2.5*t);
+            double look=p.GazeX*p.Facing;
+            double sit=Ease(p.Seated);
+            double lead=p.Lean*p.Facing, push=p.Pressure*p.Facing;
+            V hip=new V(shift,-46+.52*breath);
+            V back=new V(1.2+.6*shift+1.7*look,-28+.72*breath);
+            V neck=new V(2+look*3,(m==2?-14:-10.6)+p.GazeY*1.35);
+            V lf=new V(-11,-2.75),rf=new V(11,-2.75);
+            V lh=new V(-13-shift,25+.6*breath),rh=new V(13-shift,25-.6*breath);
+            double relaxed=1, gesture=0;
+            if (walk)
+            {
+                double q=p.Phase/Math.PI;
+                double cycle=p.Phase*2;
+                double stride=Math.Cos(cycle-(run?1.72:1.14));
+                double motion=Ease(a/.26);
+                double energy=run?1:Pet.Limit(p.Pace,.64,1.28);
+                double hang=Sin(p.Phase-.34);
+                double idleLook=run || p.Busy ? 0:Beat(a-m*.29,1.6,2.1,2.4,3.1);
+                lf=StepFoot(p,q+1,1);
+                rf=StepFoot(p,q,0);
+                double lift=run?1:energy*(m==1?1.22:m==3?.76:1);
+                lf.Y=-2.75+(lf.Y+2.75)*lift;
+                rf.Y=-2.75+(rf.Y+2.75)*lift;
+                double rock=Sin(cycle-.58)*1.12+.52*hang;
+                hip=new V(rock,(run?-43:-43.7)+stride*(run?4.35:bounce[m]*energy)+Math.Abs(push)*1.7);
+                double offset=Math.Max(Math.Abs(lf.X-hip.X),Math.Abs(rf.X-hip.X));
+                hip.Y=Math.Max(hip.Y,-2.75-Math.Sqrt(Math.Max(120,46*46-offset*offset)));
+                back=new V(tilt[m]*energy+lead*7+push*9-1.8*hang+1.2*breath-5*idleLook,
+                    -27+.65*Sin(cycle+.45)+lead*2+.5*breath);
+                neck.X=3+look+lead*3.5+push*2+1.2*Sin(cycle-.75)-idleLook*8;
+                neck.Y+=.83*Sin(cycle-1.35)-1.3*idleLook;
+                double armPhase=p.Phase+Math.PI/2-armDelay[m]-.17+.095*Sin(t*1.7);
+                double amplitude=(m==1?1.11:m==3?.81:.97)*energy*(.6+.4*motion);
+                lh=SwingHand(armPhase,run,amplitude,-.075-.13*push);
+                rh=SwingHand(armPhase+Math.PI,run,amplitude*.94,.035-.13*push);
+                if(!run && m==4) lh=Mix(lh,new V(-9,21),.47+.16*breath);
+                if(p.Tiptoe)
+                {
+                    hip.Y+=8+2.2*Sin(cycle);
+                    back.X+=9;
+                    neck.X+=3;
+                    lh=Mix(lh,new V(-18,13+4*hang),.72);
+                    rh=Mix(rh,new V(22,3-4*hang),.84);
+                }
+                else if(!run && p.Pace<.79)
+                {
+                    double rest=Beat(a,.28,.84,2.21,2.99);
+                    lh=Mix(lh,new V(-10,23),rest);
+                    rh=Mix(rh,new V(-6,25),rest);
+                    back.X-=4*rest;
+                }
+                relaxed=0;
+            }
+            else if(act==Act.Look)
+            {
+                double peer=Beat(a,0,.4,.94,1.4), glance=Beat(a,1.12,1.55,1.89,2.25);
+                hip.X+=peer*4-glance*2;
+                back.X+=peer*9-glance*10;
+                back.Y+=peer*4;
+                neck.X+=peer*4-glance*11;
+                rh=Mix(rh,new V(15,-18),peer);
+                lh=Mix(lh,new V(-6,19),peer+glance);
+                gesture=peer;
+            }
+            else if(act==Act.BalancePose)
+            {
+                double spread=Beat(a,0,.48,1.65,2.25),lift=Beat(a,.25,.69,1.53,2.1);
+                hip.X-=10*spread;
+                rf=Mix(rf,hip+new V(12,19),lift);
+                back.X+=spread*(-4+3*Sin(a*8));
+                lh=Mix(lh,new V(-29,Sin(a*8)*6),spread);
+                rh=Mix(rh,new V(29,-Sin(a*8)*6),spread);
+            }
+            else if(act==Act.Work && p.Site!=null && p.Site.Plan.Count>0)
+            {
+                double wind=Beat(u,0,.19,.26,.44),cast=Beat(u,.21,.43,.6,.98);
+                double height=Pet.Limit((p.WorkY/p.Scale+67)/2,-18,20);
+                hip.X+=cast*4-wind*3;
+                hip.Y+=cast*(height>0?9:2);
+                back.X+=cast*9-wind*7;
+                neck.Y+=cast*height*.15;
+                lh=Mix(lh,new V(-24,13),cast);
+                rh=Mix(rh,new V(9,-25),wind);
+                rh=Mix(rh,new V(24,height),cast);
+                gesture=wind+cast;
+            }
+            else if(act==Act.Stretch)
+            {
+                double lift=Beat(a,.16,.91,1.5,2.28), dip=Beat(a,0,.24,.26,.68);
+                hip.Y+=dip*5-lift;
+                back.X+=lift*(-6+4*Sin(a*3.8));
+                neck.X-=lift*5;
+                lh=Mix(lh,new V(-24,-20),lift);
+                rh=Mix(rh,new V(24,-20),Beat(a,.3,1,1.67,2.37));
+                gesture=lift;
+            }
+            else if(act==Act.Wave || act==Act.Reach || act==Act.HighFive)
+            {
+                bool wave=act==Act.Wave, clap=act==Act.HighFive;
+                double lift=wave?Beat(a,0,.32,1.33,1.8):Beat(a,.04,.40,.57,1.04);
+                double wind=Beat(a,0,.13,.16,.35);
+                hip.X+=lift*2-wind*2;
+                hip.Y+=wind*3+2*Beat(a,.41,.50,.53,.73);
+                back.X+=lift*(wave?-2:4)-wind*4;
+                neck.X+=lift*(wave?0:2);
+                if(clap) neck.X+=(-1-neck.X)*lift;
+                lh.X-=lift*5;
+                V goal=wave ? new V(22+5*Sin(14*a),-15+3*Sin(14*a+.6))
+                            : new V(26,p.GazeY*17-3);
+                if(clap) goal=new V(p.HandX,p.HandY)-hip-back;
+                else goal=goal*Math.Min(1,30/goal.Length);
+                rh=Mix(rh,goal,lift)+new V(6*Sin(lift*Math.PI),-wind*5);
+                gesture=lift;
+            }
+            else if(act==Act.Snack)
+            {
+                double bite=Beat(a,.37,.73,.89,1.15)+Beat(a,1.18,1.5,1.85,2.17);
+                double hold=Beat(a,0,.32,1.91,2.5);
+                back.X+=3*bite;
+                neck.X+=4*bite;
+                neck.Y+=2.8*bite+1.3*Sin(a*16)*hold;
+                rh=Mix(rh,new V(22-5*bite,14-13*bite),hold);
+                lh=Mix(lh,new V(7,17),hold);
+                relaxed=1-hold;
+            }
+            else if(act==Act.Yawn)
+            {
+                // Arm rises to the mouth while the chest lifts for a deep breath.
+                double lift=Beat(a,.06,.62,1.52,2.28), shake=Sin(a*26);
+                hip.Y+=1.4*lift;
+                back.X-=3*lift; back.Y-=1.3*lift;
+                neck.X+=(2.6+.5*shake)*lift;
+                neck.Y-=2*lift;
+                rh=Mix(rh,new V(4+.7*shake,-3),lift);
+                lh=Mix(lh,new V(-18,15),lift);
+                relaxed=1-lift*.6;
+                gesture=lift;
+            }
+            else if(act==Act.Think)
+            {
+                double ponder=Beat(a,.08,.5,2.05,2.55), nod=Beat(a,1.45,1.65,1.8,2.0);
+                hip.X-=1.8*ponder;
+                back.X+=2.2*ponder;
+                neck.X+=3.4*ponder;
+                neck.Y+=1.2*ponder+1.3*nod;
+                lh=Mix(lh,new V(10,17),ponder);
+                rh=Mix(rh,new V(5.5+.6*Sin(a*7),-4.5),ponder);
+                relaxed=1-ponder;
+                gesture=ponder*.5;
+            }
+            else if(act==Act.Dance)
+            {
+                double groove=Beat(a,.05,.32,3.15,3.6);
+                double sway=Sin(2*Math.PI*a/1.2), pulse=Math.Abs(Sin(Math.PI*a/.6));
+                double rightSide=Math.Max(0,sway), leftSide=Math.Max(0,-sway);
+                hip.X+=3.4*sway*groove;
+                hip.Y-=1.5*pulse*groove;
+                back.X-=2.2*sway*groove;
+                back.Y+=.6*pulse*groove;
+                neck.X+=1.8*sway*groove;
+                neck.Y+=.6*pulse*groove;
+                lf.X-=3*groove; rf.X+=3*groove;
+                lf.Y-=2.8*rightSide*groove;
+                rf.Y-=2.8*leftSide*groove;
+                lh=Mix(lh,new V(-19,15-37*leftSide+2*Sin(Math.PI*a/.6)),groove);
+                rh=Mix(rh,new V(19,15-37*rightSide+2*Sin(Math.PI*a/.6+Math.PI)),groove);
+                relaxed=1-groove;
+                gesture=.4*groove;
+            }
+            else if(act==Act.Clap)
+            {
+                double raise=Beat(a,.04,.3,1.8,2.08);
+                double hit=Beat(a,.26,.4,.53,.68)+Beat(a,.86,1.0,1.13,1.28);
+                double open=8*(1-Pet.Limit(hit,0,1));
+                lh=Mix(lh,new V(-2-open,6),raise);
+                rh=Mix(rh,new V(2+open,6),raise);
+                hip.Y-=1.1*hit;
+                neck.Y+=.9*hit;
+                relaxed=1-raise;
+                gesture=.4*raise;
+            }
+            else if(act==Act.Held)
+            {
+                double swing=Pet.Limit(p.Swing*p.Facing,-1,1);
+                hip=new V(swing*15,-46);
+                back=new V(-hip.X,-27+Math.Abs(swing)*4);
+                lf=hip+new V(16*swing-10,39+4*Sin(7*t));
+                rf=hip+new V(16*swing+10,39-4*Sin(7*t));
+                lh=new V(-18+swing*8,17+7*Sin(9*t));
+                rh=new V(18+swing*8,17-7*Sin(9*t));
+            }
+            else if(act==Act.Windup || act==Act.Land || p.Air)
+            {
+                double crouch=0, launch=0, spread=0, tuck=0, reach=0;
+                if(act==Act.Windup)
+                {
+                    crouch=Beat(u,0,.56,.64,1);
+                    launch=Ease((u-.61)/.39);
+                }
+                else if(act==Act.Land)
+                {
+                    crouch=p.Impact*(Beat(u,0,.21,.24,.88)-.085*Beat(u,.6,.8,.83,1));
+                    reach=1-Ease(u/.55);
+                }
+                else
+                {
+                    double remaining=p.VY>0 ? p.GroundDistance/(p.VY/p.Scale) : 5;
+                    reach=1-Ease(remaining/.125);
+                    double travel=act==Act.Fall?Ease(a/.1):Ease(u/.22);
+                    spread=travel*(1-reach);
+                    launch=act==Act.Fall ? 0 : 1-travel;
+                    if(act==Act.Flip) tuck=Beat(u,.08,.34,.57,.86);
+                }
+                hip=new V(-6*crouch,-46+18*crouch+4*tuck);
+                back=new V(1+16*crouch+9*tuck+4*spread,-28+8*crouch+7*tuck);
+                neck.X+=5*crouch+5*tuck;
+                neck.Y+=3*tuck;
+                lf.X-=4*reach; rf.X+=3*reach;
+                // The trailing foot lands a few frames after the leading foot.
+                lf.Y-=6*reach*(act==Act.Land ? 1-Ease(a/.085) : 1);
+                lf=Mix(lf,hip+new V(-24,19),spread);
+                rf=Mix(rf,hip+new V(15,24),spread);
+                lf=Mix(lf,hip+new V(-9,12),tuck);
+                rf=Mix(rf,hip+new V(9,11),tuck);
+                lh=Mix(lh,new V(-27,6),Math.Min(1,crouch+reach*.5));
+                rh=Mix(rh,act==Act.Land ? new V(26,11) : new V(-14,24),crouch);
+                lh=Mix(lh,new V(-22,-17),launch);
+                rh=Mix(rh,new V(21,-18),launch);
+                lh=Mix(lh,new V(-25,4+7*Sin(a*7)),spread);
+                rh=Mix(rh,new V(22,-13+18*Ease(u)),spread);
+                lh=Mix(lh,new V(-14,20),tuck);
+                rh=Mix(rh,new V(14,21),tuck);
+                gesture=launch+spread*(1-tuck);
+            }
+
+            if(sit>0)
+            {
+                hip=Mix(hip,new V(-7,-5.7),sit);
+                back=Mix(back,new V(sleep?10:-6,-24+breath),sit);
+                neck.X+=sit*(sleep?7:1);
+                neck.Y+=sit*(sleep?4:0);
+                lf=Mix(lf,new V(36,-2.75),sit);
+                rf=Mix(rf,new V(17,-2.75),sit);
+                lh=Mix(lh,sleep?new V(9,7):new V(-12,26),sit);
+                rh=Mix(rh,sleep?new V(14,9):new V(23,9),sit);
+                relaxed=1-sit;
+            }
+
+            if(act==Act.Perch)
+            {
+                double hang=Beat(a,.04,.58,5.46,5.96);
+                hip=Mix(hip,new V(-3,-3.2),hang);
+                back=Mix(back,new V(-5,-25+breath),hang);
+                double sway=Sin(t*4.8);
+                lf=Mix(lf,new V(4-10*sway,32+3*sway),hang);
+                rf=Mix(rf,new V(20+11*sway,34-4*sway),hang);
+                lh=Mix(lh,new V(-12,25),hang);
+                rh=Mix(rh,new V(20,22),hang);
+            }
+            if(p.OnShelf)
+            {
+                double balance=p.Balance*p.Facing;
+                back.X+=balance*8;
+                neck.X+=balance*4;
+                lh=Mix(lh,new V(-27,5-9*balance),Math.Abs(balance));
+                rh=Mix(rh,new V(27,5+9*balance),Math.Abs(balance));
+            }
+            V chest=hip+back;
+            V elbow1=Joint(new V(),lh,15,-1);
+            V elbow2=Joint(new V(),rh,15,-1);
+            elbow1=Mix(elbow1,lh*.5+new V(-3,-1),relaxed);
+            elbow2=Mix(elbow2,rh*.5+new V(3,-1),relaxed);
+            elbow2=Mix(elbow2,rh*.5+new V(4,6),gesture);
+            Pose result=new Pose {
+                Head=chest+neck,Chest=chest,Hip=hip,
+                LeftArm=chest+elbow1,RightArm=chest+elbow2,LeftHand=chest+lh,RightHand=chest+rh,
+                LeftFoot=lf,RightFoot=rf,LeftKnee=Joint(hip,lf,23,1),RightKnee=Joint(hip,rf,23,1)
+            };
+            if(act==Act.Lounge) result=BlendPose(result,LoungePose(p,t),Ease(a/.51));
+            if(act==Act.Idle && p.RestFacing==p.Facing && p.Time<p.StopUntil)
+            {
+                double settle=Ease((p.Time-p.StopAt)/.245);
+                Pose last=p.StopPose;
+                if(last.LeftFoot.X>last.RightFoot.X)
+                {
+                    V tmp=last.LeftFoot; last.LeftFoot=last.RightFoot; last.RightFoot=tmp;
+                }
+                result=BlendPose(last,result,settle);
+                double tuck=Sin(settle*Math.PI);
+                result.Hip.Y+=2*tuck;
+                result.Chest.Y+=3*tuck;
+                result.Head.Y+=3.6*tuck;
+                // Finish the loose foot first. The supporting leg only adjusts
+                // after weight is back over the other foot.
+                bool plantLeft=last.LeftFoot.Y>=last.RightFoot.Y;
+                double first=Ease(settle/.64),second=Ease((settle-.58)/.42);
+                double l=plantLeft?second:first,r=plantLeft?first:second;
+                result.LeftFoot=Mix(last.LeftFoot,new V(-11,-2.75),l);
+                result.RightFoot=Mix(last.RightFoot,new V(11,-2.75),r);
+                result.LeftFoot.Y-=(plantLeft?2:5)*Sin(l*Math.PI);
+                result.RightFoot.Y-=(plantLeft?5:2)*Sin(r*Math.PI);
+                result.LeftKnee=Joint(result.Hip,result.LeftFoot,23,1);
+                result.RightKnee=Joint(result.Hip,result.RightFoot,23,1);
+                return result;
+            }
+            if(act==Act.Lineup) result=BlendPose(Lineup(m,t),result,Ease((a-1.6-m*.17)/.65));
+            if(p.BlendTime>0 && p.Time-p.BlendStart<p.BlendTime)
+                result=BlendPose(p.Previous,result,Ease((p.Time-p.BlendStart)/p.BlendTime));
+            return result;
+        }
+    }
+}
