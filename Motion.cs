@@ -3,7 +3,8 @@ using System.Drawing;
 
 namespace LittleCoal
 {
-    enum Act { Idle, Walk, Wave, Reach, Sit, Sleep, Snack, Jump, Flip, Fall, Held, Land, Lineup, HighFive, Windup, Stretch, Perch, Lounge, Work, Look, BalancePose, Yawn, Think, Dance, Clap }
+    enum Act { Idle, Walk, Wave, Reach, Sit, Sleep, Snack, Jump, Flip, Fall, Held, Land, Lineup, HighFive, Windup, Stretch, Perch, Lounge, Work, Look, BalancePose, Yawn, Think, Dance, Clap,
+        Bow, Salute, Scratch, Cheer, Point, ShadowBox, Kick, March, Cartwheel, Roll, Handstand }
 
     // Positions and velocities are in desktop pixels. The rig uses scale-independent units.
     sealed partial class Pet
@@ -167,9 +168,36 @@ namespace LittleCoal
                 else Launch();
                 return;
             }
-            Change(action, action == Act.Snack ? 2.6 : action == Act.Sleep ? 20 : action==Act.Stretch ? 2.45 :
-                action==Act.Look?2.3:action==Act.BalancePose?2.4:action==Act.Yawn?2.4:action==Act.Think?2.8:
-                action==Act.Dance?3.6:action==Act.Clap?2.1:action==Act.Perch ? 6 : 1.8);
+            Change(action, Duration(action));
+        }
+
+        public static double Duration(Act action)
+        {
+            switch(action)
+            {
+                case Act.Snack: return 2.6;
+                case Act.Sleep: return 20;
+                case Act.Stretch: return 2.45;
+                case Act.Look: return 2.3;
+                case Act.BalancePose: return 2.4;
+                case Act.Yawn: return 2.4;
+                case Act.Think: return 2.8;
+                case Act.Dance: return 3.6;
+                case Act.Clap: return 2.1;
+                case Act.Perch: return 6;
+                case Act.Bow: return 2.2;
+                case Act.Salute: return 2.0;
+                case Act.Scratch: return 2.8;
+                case Act.Cheer: return 2.4;
+                case Act.Point: return 2.2;
+                case Act.ShadowBox: return 2.8;
+                case Act.Kick: return 2.0;
+                case Act.March: return 3.4;
+                case Act.Cartwheel: return 1.3;
+                case Act.Roll: return 1.2;
+                case Act.Handstand: return 2.8;
+                default: return 1.8;
+            }
         }
 
         void Launch()
@@ -268,15 +296,26 @@ namespace LittleCoal
                     quiet ? .62 : .72+.57*random.NextDouble(),quiet);
                 return;
             }
-            if (r < .46) { Change(Act.Look,2.3); return; }
-            if (r < .51) { Change(Act.BalancePose,2.4); return; }
-            if (r < .57) { Change(Act.Think,2.8); return; }
-            if (r < .63) { Change(Act.Yawn,2.4); return; }
-            if (r < .69) { Change(Act.Dance,3.6); return; }
-            if (r < .74) { Change(Act.Clap,2.1); return; }
-            if (r < .81) { Change(Act.Sit, 4 + random.NextDouble() * 5); return; }
-            if (r < .87) { Change(Act.Sleep, 8); return; }
-            if (r < .94)
+            if (r < .45) { Change(Act.Look,2.3); return; }
+            if (r < .49) { Change(Act.BalancePose,2.4); return; }
+            if (r < .53) { Change(Act.Think,2.8); return; }
+            if (r < .57) { Change(Act.Yawn,2.4); return; }
+            if (r < .61) { Change(Act.Dance,3.6); return; }
+            if (r < .65) { Change(Act.Clap,2.1); return; }
+            if (r < .68) { Change(Act.Scratch,2.8); return; }
+            if (r < .70) { Change(Act.Bow,2.2); return; }
+            if (r < .72) { Change(Act.Salute,2.0); return; }
+            if (r < .75) { Change(Act.Cheer,2.4); return; }
+            if (r < .77) { Change(Act.Point,2.2); return; }
+            if (r < .80) { Change(Act.ShadowBox,2.8); return; }
+            if (r < .82) { Change(Act.Kick,2.0); return; }
+            if (r < .85) { Change(Act.March,3.4); return; }
+            if (r < .88) { Change(Act.Cartwheel,1.3); return; }
+            if (r < .90) { Change(Act.Roll,1.2); return; }
+            if (r < .92) { Change(Act.Handstand,2.8); return; }
+            if (r < .955) { Change(Act.Sit, 4 + random.NextDouble() * 5); return; }
+            if (r < .98) { Change(Act.Sleep, 8); return; }
+            if (r < .995)
             {
                 if (Member==0) Command(Act.Jump);
                 if (Member==1) Change(Act.Wave,1.8);

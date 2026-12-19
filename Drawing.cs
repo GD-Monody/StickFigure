@@ -101,6 +101,17 @@ namespace LittleCoal
                     g.RotateTransform((float)(360*Ease((pet.Progress-.045)/.88)));
                     g.TranslateTransform(0,51);
                 }
+                else if(act==Act.Cartwheel || act==Act.Roll)
+                {
+                    double u=pet.Progress;
+                    bool roll=act==Act.Roll;
+                    double pivot=roll?-46:-52;
+                    double lift=(roll?8:15)*Math.Sin(Math.PI*Ease((u-(roll?.05:.08))/(roll?.9:.84)));
+                    g.TranslateTransform(0,(float)-lift);
+                    g.TranslateTransform(0,(float)pivot);
+                    g.RotateTransform((float)(360*Ease((u-(roll?.05:.06))/(roll?.9:.86))));
+                    g.TranslateTransform(0,(float)-pivot);
+                }
                 else if (!pet.Air && act!=Act.Held)
                     Oval(g,Color.FromArgb(43,15,20,35),new V(0,-1.7),25+sit*5,2.8);
                 head=DrawMember(g,pet,ref snack);
@@ -217,7 +228,7 @@ namespace LittleCoal
                 }
                 else NetherWart(g,snack,a);
             }
-            if (pet.Heart>0 && act!=Act.Flip)
+            if (pet.Heart>0 && act!=Act.Flip && act!=Act.Cartwheel && act!=Act.Roll)
                 Heart(g,head+new V(13,-46+pet.Heart*16),8*Ease(pet.Heart*3));
             if (asleep && sit>.8)
             {

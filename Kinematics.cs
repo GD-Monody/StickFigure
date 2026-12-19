@@ -302,6 +302,137 @@ namespace LittleCoal
                 relaxed=1-raise;
                 gesture=.4*raise;
             }
+            else if(act==Act.Bow)
+            {
+                double bow=Beat(a,.08,.55,1.35,1.95);
+                hip.X-=4*bow;
+                hip.Y+=1.2*bow;
+                back.X+=14*bow;
+                back.Y+=2.5*bow;
+                neck.X+=7*bow;
+                neck.Y+=6*bow;
+                lf.X+=5*bow;
+                rf.X-=5*bow;
+                lh=Mix(lh,new V(-16,20),bow);
+                rh=Mix(rh,new V(2,4),bow);
+                relaxed=1-bow*.5;
+                gesture=.5*bow;
+            }
+            else if(act==Act.Salute)
+            {
+                double lift=Beat(a,.05,.3,1.55,1.9);
+                hip.Y-=1.2*lift;
+                back.X+=1*lift;
+                neck.X+=(-1-neck.X)*.5*lift;
+                rh=Mix(rh,new V(13,-13),lift);
+                relaxed=1-.6*lift;
+                gesture=.7*lift;
+            }
+            else if(act==Act.Scratch)
+            {
+                double s=Beat(a,.1,.5,2.2,2.65);
+                neck.X+=3*s;
+                neck.Y+=1.5*s;
+                back.X-=2*s;
+                rh=Mix(rh,new V(-1+1.6*Sin(a*18),-22+.6*Sin(a*23.4)),s);
+                lh=Mix(lh,new V(-19,10),s);
+                relaxed=1-.5*s;
+                gesture=.5*s;
+            }
+            else if(act==Act.Cheer)
+            {
+                double rise=Beat(a,.05,.35,2.0,2.35);
+                double bounce=Math.Abs(Sin(Math.PI*a/.5))*rise;
+                hip.Y-=1.6*bounce-.8*rise;
+                back.X+=1.2*Sin(a*6)*rise;
+                neck.Y-=1.5*rise;
+                lh=Mix(lh,new V(-19+2.5*Sin(a*11),-23+2*Sin(a*11+.7)),rise);
+                rh=Mix(rh,new V(19+2.5*Sin(a*11+.9),-23+2*Sin(a*11+1.6)),rise);
+                relaxed=1-rise;
+                gesture=rise;
+            }
+            else if(act==Act.Point)
+            {
+                double mark=Beat(a,.05,.35,1.75,2.1);
+                hip.X+=3*mark;
+                back.X+=5*mark;
+                neck.X+=2*mark;
+                rh=Mix(rh,new V(29,-4),mark);
+                lh=Mix(lh,new V(-18,12),mark);
+                relaxed=1-mark;
+                gesture=mark;
+            }
+            else if(act==Act.ShadowBox)
+            {
+                double guard=Beat(a,.05,.3,2.4,2.72);
+                double beat=2*Math.PI*a/.58;
+                double jabR=Math.Max(0,Sin(beat)), jabL=Math.Max(0,Math.Abs(Sin(beat+Math.PI)));
+                hip.Y+=2*guard+1.1*Sin(beat*2)*guard;
+                lf.X-=2*guard;
+                rf.X+=4*guard;
+                back.X+=(3.2*jabR-1.6*jabL)*guard;
+                neck.X+=(-1.5*jabR-.6*jabL)*guard;
+                lh=Mix(lh,new V(-6,-4),guard);
+                rh=Mix(rh,new V(7,-4),guard);
+                lh=Mix(lh,new V(27,-2),jabL*guard);
+                rh=Mix(rh,new V(27,-2),jabR*guard);
+                relaxed=1-guard;
+            }
+            else if(act==Act.Kick)
+            {
+                double wind=Beat(a,0,.2,.26,.5), kick=Beat(a,.22,.5,1.2,1.75);
+                hip.X-=2*wind+6*kick;
+                hip.Y+=1.2*kick;
+                back.X-=3*wind+12*kick;
+                neck.X-=2*kick;
+                rf=Mix(rf,new V(6,-10),wind);
+                rf=Mix(rf,new V(34,-40),kick);
+                lh=Mix(lh,new V(22,-2),kick);
+                rh=Mix(rh,new V(-24,6),kick);
+                relaxed=1-kick*.6;
+                gesture=kick*.6;
+            }
+            else if(act==Act.March)
+            {
+                double guard=Beat(a,.05,.3,2.95,3.3);
+                double cycle=2*Math.PI*a/.6;
+                double upR=Math.Max(0,Sin(cycle)), upL=Math.Max(0,-Sin(cycle));
+                hip.Y-=1.2*Math.Abs(Sin(cycle))*guard;
+                lf=Mix(lf,new V(-3,-24),upL*guard);
+                rf=Mix(rf,new V(3,-24),upR*guard);
+                lh=Mix(lh,new V(-16+31*upR,16-10*upR),guard);
+                rh=Mix(rh,new V(-16+31*upL,16-10*upL),guard);
+                back.X-=1.5*guard;
+                neck.X+=.6*guard;
+                relaxed=1-guard;
+                gesture=guard*.4;
+            }
+            else if(act==Act.Cartwheel || act==Act.Roll)
+            {
+                double open=Beat(u,0,.16,.82,1);
+                hip=new V(0,-46);
+                back=new V(0,-29);
+                neck=new V(0,-11);
+                lh=Mix(lh,new V(-21,-21),open);
+                rh=Mix(rh,new V(21,-21),open);
+                lf=Mix(lf,new V(-15,-3),open);
+                rf=Mix(rf,new V(15,-3),open);
+                relaxed=1-open;
+                gesture=.6*open;
+                if(act==Act.Roll)
+                {
+                    double tuck=Beat(u,.05,.3,.68,.95);
+                    hip.Y+=10*tuck;
+                    back.Y+=8*tuck;
+                    neck.Y+=3*tuck;
+                    lf=Mix(lf,hip+new V(-9,12),tuck);
+                    rf=Mix(rf,hip+new V(9,11),tuck);
+                    lh=Mix(lh,new V(-14,20),tuck);
+                    rh=Mix(rh,new V(14,21),tuck);
+                    relaxed=1-tuck;
+                    gesture=0;
+                }
+            }
             else if(act==Act.Held)
             {
                 double swing=Pet.Limit(p.Swing*p.Facing,-1,1);
@@ -399,6 +530,24 @@ namespace LittleCoal
                 LeftArm=chest+elbow1,RightArm=chest+elbow2,LeftHand=chest+lh,RightHand=chest+rh,
                 LeftFoot=lf,RightFoot=rf,LeftKnee=Joint(hip,lf,23,1),RightKnee=Joint(hip,rf,23,1)
             };
+            if(act==Act.Handstand)
+            {
+                // Plant both hands and swing the legs up, balancing on the arms.
+                double invert=Beat(a,.1,.5,2.2,2.7), wobble=Sin(a*3.2);
+                Pose stand=new Pose();
+                stand.Head=new V(.6*wobble,-17);
+                stand.Chest=new V(.4*wobble,-31);
+                stand.Hip=new V(1.4*wobble,-59);
+                stand.LeftHand=new V(-9,-3);
+                stand.RightHand=new V(9,-3);
+                stand.LeftFoot=new V(-10+3*wobble,-102);
+                stand.RightFoot=new V(12+3*wobble,-98);
+                stand.LeftArm=Joint(stand.Chest,stand.LeftHand,15,-1);
+                stand.RightArm=Joint(stand.Chest,stand.RightHand,15,1);
+                stand.LeftKnee=Joint(stand.Hip,stand.LeftFoot,23,1);
+                stand.RightKnee=Joint(stand.Hip,stand.RightFoot,23,1);
+                result=BlendPose(result,stand,invert);
+            }
             if(act==Act.Lounge) result=BlendPose(result,LoungePose(p,t),Ease(a/.51));
             if(act==Act.Idle && p.RestFacing==p.Facing && p.Time<p.StopUntil)
             {

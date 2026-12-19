@@ -160,6 +160,97 @@ namespace LittleCoal
             Advance(yawner,90);
             Pose gape=Drawing.Sample(yawner);
             Check((gape.RightHand-gape.Head).Length<16,"yawn hand covers mouth");
+            Act[] fresh={Act.Bow,Act.Salute,Act.Scratch,Act.Cheer,Act.Point,Act.ShadowBox,Act.Kick,Act.March,Act.Cartwheel,Act.Roll,Act.Handstand};
+            using(var bmap=new Bitmap(240,240))
+            using(var canvas=Graphics.FromImage(bmap))
+            {
+                for(int i=0;i<fresh.Length;i++)
+                {
+                    Pet actor=Actor(i%5,130,1);
+                    actor.Command(fresh[i]);
+                    int ticks=(int)Math.Round(Pet.Duration(fresh[i])*100)+30;
+                    for(int j=0;j<ticks;j++)
+                    {
+                        Advance(actor,1);
+                        canvas.Clear(Color.Transparent);
+                        Drawing.Draw(canvas,actor,120,154,1);
+                    }
+                }
+                Check(true,"new expressive actions draw cleanly");
+            }
+            var bower=Actor(0,300,1);
+            double idleHead=Drawing.Sample(bower).Head.Y;
+            bower.Command(Act.Bow);
+            Advance(bower,77);
+            Check(Drawing.Sample(bower).Head.Y-idleHead>3,"bow lowers the head");
+            var saluter=Actor(1,300,1);
+            saluter.Command(Act.Salute);
+            Advance(saluter,70);
+            Pose salute=Drawing.Sample(saluter);
+            Check((salute.RightHand-salute.Head).Length<14,"salute hand reaches the brow");
+            var scratcher=Actor(4,300,1);
+            scratcher.Command(Act.Scratch);
+            double scratchGap=100;
+            for(int j=0;j<140;j++)
+            {
+                Advance(scratcher,1);
+                Pose sp=Drawing.Sample(scratcher);
+                scratchGap=Math.Min(scratchGap,(sp.RightHand-sp.Head).Length);
+            }
+            Check(scratchGap<18,"scratch hand reaches the head");
+            var cheerer=Actor(1,300,1);
+            cheerer.Command(Act.Cheer);
+            Advance(cheerer,60);
+            Pose joy=Drawing.Sample(cheerer);
+            Check(joy.LeftHand.Y<joy.Head.Y && joy.RightHand.Y<joy.Head.Y,"cheer raises both hands overhead");
+            var pointer=Actor(3,300,1);
+            pointer.Command(Act.Point);
+            Advance(pointer,60);
+            Pose tip=Drawing.Sample(pointer);
+            Check(tip.RightHand.X-tip.Chest.X>22,"point extends an arm forward");
+            var boxer=Actor(0,300,1);
+            boxer.Command(Act.ShadowBox);
+            double reach=0;
+            for(int j=0;j<190;j++)
+            {
+                Advance(boxer,1);
+                Pose bp=Drawing.Sample(boxer);
+                reach=Math.Max(reach,bp.RightHand.X-bp.Chest.X);
+            }
+            Check(reach>22,"shadow boxing throws punches");
+            var kicker=Actor(2,300,1);
+            kicker.Command(Act.Kick);
+            double top=0;
+            for(int j=0;j<120;j++)
+            {
+                Advance(kicker,1);
+                top=Math.Min(top,Drawing.Sample(kicker).RightFoot.Y);
+            }
+            Check(top<-30,"kick lifts the foot high");
+            var marcher=Actor(4,300,1);
+            marcher.Command(Act.March);
+            double liftLeft=0,liftRight=0;
+            for(int j=0;j<150;j++)
+            {
+                Advance(marcher,1);
+                Pose mp=Drawing.Sample(marcher);
+                liftLeft=Math.Min(liftLeft,mp.LeftFoot.Y);
+                liftRight=Math.Min(liftRight,mp.RightFoot.Y);
+            }
+            Check(liftLeft<-14 && liftRight<-14,"march lifts both feet in turn");
+            var acrobat=Actor(1,300,1);
+            acrobat.Command(Act.Cartwheel);
+            Advance(acrobat,65);
+            Check(acrobat.Action==Act.Cartwheel && acrobat.Progress>.4,"cartwheel keeps rotating on the ground");
+            var roller=Actor(3,300,1);
+            roller.Command(Act.Roll);
+            Advance(roller,60);
+            Check(roller.Action==Act.Roll,"roll stays grounded");
+            var stander=Actor(0,300,1);
+            stander.Command(Act.Handstand);
+            Advance(stander,140);
+            Pose hand=Drawing.Sample(stander);
+            Check(hand.LeftFoot.Y<-90 && hand.RightFoot.Y<-85 && hand.LeftHand.Y>-6 && hand.RightHand.Y>-6,"handstand balances upside down");
             using(var sheet=new Bitmap(1200,675))
             using(var g=Graphics.FromImage(sheet))
             {

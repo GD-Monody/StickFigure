@@ -84,22 +84,89 @@ namespace LittleCoal
             }
             else if(kind==2)
             {
-                // Tree: grass in front, trunk and main canopy in the middle, a darker leaf cap behind.
-                int center=rng.Next(3,6);
-                for(int i=-2;i<=2;i++) Add(center+i,0,Front,Block.Grass);
-                int h=rng.Next(3,5);
-                for(int i=1;i<=h;i++) Add(center,i,Mid,Block.Timber);
-                for(int j=-1;j<=1;j++)
+                // Minecraft-style tree: an irregular crown built from overlapping leaf lumps.
+                // Each layer gets its own outline, so the silhouette stays lumpy and asymmetric.
+                int center=rng.Next(3,6), h=rng.Next(4,6);
+                for(int k=-1;k<=1;k++) Add(center+k,0,Front,Block.Grass);
+                Add(center-2,0,Mid,Block.Grass); Add(center+2,0,Mid,Block.Grass);
+                Add(center-3,0,Back,Block.Grass); Add(center+3,0,Back,Block.Grass);
+                for(int i=1;i<h;i++) Add(center,i,Mid,Block.Timber);
+                // Three overlapping elliptical lumps with random offsets and sizes.
+                double[,] lumps=new double[3,4];
+                for(int j=0;j<3;j++)
                 {
-                    int spread=j==1?1:2;
-                    for(int k=-spread;k<=spread;k++)
-                        if(j==1 || k!=0) Add(center+k,h+j,Mid,Block.Leaf);
+                    int side=j==0?0:(j==1?1:-1);
+                    double spread=(j==0?0.7:1.7)+rng.NextDouble()*0.8;
+                    lumps[j,0]=center+(j==0?(rng.NextDouble()-.5)*1.4:side*spread);
+                    lumps[j,1]=h+1.0+j*0.55+(rng.NextDouble()-.5)*0.9;
+                    lumps[j,2]=(j==0?2.4:1.4)+rng.NextDouble()*0.6;
+                    lumps[j,3]=(j==0?2.1:1.2)+rng.NextDouble()*0.6;
                 }
-                for(int k=-2;k<=2;k++) Add(center+k,h+2,Back,Block.Leaf);
-                Add(center-2,h+1,Back,Block.Leaf); Add(center+2,h+1,Back,Block.Leaf);
-                Add(center-1,h-1,Front,Block.Leaf); Add(center+1,h-1,Front,Block.Leaf);
-                Add(center-1,h,Front,Block.Leaf); Add(center+1,h,Front,Block.Leaf);
-                Add(center+(mirror?2:-2),h-2,Front,Block.Lamp);
+                bool[,] cover=new bool[9,10], mid=new bool[9,10], back=new bool[9,10];
+                for(int col=1;col<=7;col++)
+                    for(int row=1;row<=9;row++)
+                        for(int j=0;j<3;j++)
+                        {
+                            double dx=(col-lumps[j,0])/lumps[j,2], dy=(row-lumps[j,1])/lumps[j,3];
+                            if(dx*dx+dy*dy<=1.0) cover[col,row]=true;
+                        }
+                // Main crown: cover minus trunk cells, with a few boundary corners nibbled away.
+                for(int col=1;col<=7;col++)
+                    for(int row=h-1;row<=9;row++)
+                    {
+                        if(!cover[col,row]) continue;
+                        if(col==center && row<=h-1) continue;
+                        bool edge=col==1 || col==7 || row==9 || !cover[col-1,row] || !cover[col+1,row] || (row>0 && !cover[col,row-1]) || !cover[col,row+1];
+                        if(edge && rng.NextDouble()<0.22) continue;
+                        mid[col,row]=true;
+                    }
+                // Back crown: a slightly larger outline; only parts outside the main crown show.
+                for(int col=1;col<=7;col++)
+                    for(int row=h-1;row<=9;row++)
+                    {
+                        bool outer=false;
+                        for(int j=0;j<3;j++)
+                        {
+                            double dx=(col-lumps[j,0])/(lumps[j,2]+0.7), dy=(row-lumps[j,1])/(lumps[j,3]+0.6);
+                            if(dx*dx+dy*dy<=1.0) outer=true;
+                        }
+                        if(!outer || mid[col,row]) continue;
+                        if(col==center && row<=h-1) continue;
+                        back[col,row]=true;
+                    }
+                // Trim isolated back leaves so nothing floats free of the crown.
+                for(int pass=0;pass<2;pass++)
+                    for(int col=1;col<=7;col++)
+                        for(int row=h-1;row<=9;row++)
+                        {
+                            if(!back[col,row]) continue;
+                            bool linked=false;
+                            for(int dc=-1;dc<=1 && !linked;dc++)
+                                for(int dr=-1;dr<=1 && !linked;dr++)
+                                {
+                                    if(dc==0 && dr==0) continue;
+                                    int c2=col+dc, r2=row+dr;
+                                    if(c2<0 || c2>8 || r2<0 || r2>9) continue;
+                                    if(mid[c2,r2] || back[c2,r2]) linked=true;
+                                }
+                            if(!linked) back[col,row]=false;
+                        }
+                for(int col=1;col<=7;col++)
+                    for(int row=1;row<=9;row++)
+                        if(back[col,row]) Add(col,row,Back,Block.Leaf);
+                for(int col=1;col<=7;col++)
+                    for(int row=1;row<=9;row++)
+                        if(mid[col,row]) Add(col,row,Mid,Block.Leaf);
+                // Sunlit leaves on the upper-left side, a handful per tree.
+                int front=0;
+                for(int row=9;row>=h-1 && front<7;row--)
+                    for(int col=1;col<=7 && front<7;col++)
+                        if(mid[col,row] && col<=lumps[0,0]+0.6 && rng.NextDouble()<0.30)
+                        {
+                            Add(col,row,Front,Block.Leaf);
+                            front++;
+                        }
+                if(front==0 && mid[center,h]) Add(center,h,Front,Block.Leaf);
             }
             else
             {

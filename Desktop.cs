@@ -310,6 +310,17 @@ namespace LittleCoal
                 actions.DropDownItems.Add("打哈欠",null,delegate {pet.Command(Act.Yawn);});
                 actions.DropDownItems.Add("摇摆舞",null,delegate {pet.Command(Act.Dance);});
                 actions.DropDownItems.Add("拍拍手",null,delegate {pet.Command(Act.Clap);});
+                actions.DropDownItems.Add("鞠个躬",null,delegate {pet.Command(Act.Bow);});
+                actions.DropDownItems.Add("敬个礼",null,delegate {pet.Command(Act.Salute);});
+                actions.DropDownItems.Add("挠挠头",null,delegate {pet.Command(Act.Scratch);});
+                actions.DropDownItems.Add("欢呼",null,delegate {pet.Command(Act.Cheer);});
+                actions.DropDownItems.Add("指一指",null,delegate {pet.Command(Act.Point);});
+                actions.DropDownItems.Add("打一套拳",null,delegate {pet.Command(Act.ShadowBox);});
+                actions.DropDownItems.Add("踢一脚",null,delegate {pet.Command(Act.Kick);});
+                actions.DropDownItems.Add("原地踏步",null,delegate {pet.Command(Act.March);});
+                actions.DropDownItems.Add("侧手翻",null,delegate {pet.Command(Act.Cartwheel);});
+                actions.DropDownItems.Add("前滚翻",null,delegate {pet.Command(Act.Roll);});
+                actions.DropDownItems.Add("倒立",null,delegate {pet.Command(Act.Handstand);});
                 menu.Items.Add(actions);
                 Item("伸个懒腰",delegate { ShowPet(); pet.Command(Act.Stretch); });
                 Item("跳一下",delegate { ShowPet(); pet.Command(Act.Jump); });
