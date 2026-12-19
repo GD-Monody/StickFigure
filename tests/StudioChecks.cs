@@ -71,7 +71,7 @@ namespace LittleCoal
             Step(room,team,12*120);
             Verify(room.Plots.TrueForAll(s=>s.Built.Count>0),"two autonomous builders started");
             Verify(team[2].Action==Act.Lounge && team[4].Action==Act.Lounge && team[1].Action==Act.Lounge,"walk to assigned sofa seats");
-            Step(room,team,60*120);
+            Step(room,team,100*120);
             Verify(room.Plots.TrueForAll(s=>s.Completed>=1),"build completion");
             for(int i=0;i<5;i++) team[i].VisitStudio(true,true);
             Step(room,team,12*120);

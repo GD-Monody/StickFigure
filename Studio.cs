@@ -23,7 +23,7 @@ namespace LittleCoal
         public Pet Worker;
         public int Style=-1;
         public int Completed;
-        // Front-most layer of the current structure. Layers behind it sit further up-right.
+        // Front-most layer of the current structure; farther layers share the same 2D grid and just light darker.
         public int Anchor, Pending;
         public bool Dismantle { get { return Plan.Count>0 && Plan.Peek().Tile==Block.Air; } }
 
@@ -45,7 +45,7 @@ namespace LittleCoal
             Block baseBlock=rng.Next(2)==0 ? Block.Stone : Block.Brick;
             if(kind==0)
             {
-                // House: front facade, roof rows step back through all three layers.
+                // House: front facade, dark interior wall behind the windows, roof rows step back through all three layers.
                 int width=rng.Next(2)==0?5:7;
                 int left=(9-width)/2;
                 int door=mirror?1:width-2;
@@ -65,25 +65,28 @@ namespace LittleCoal
                     Add(x,3,Front,roof);
                 for(int x=left;x<=left+width-1;x++)
                     Add(x,4,Front,x==4?Block.Lamp:roof);
+                for(int j=0;j<3;j++)
+                    for(int k=1;k<width-1;k++)
+                        Add(left+k,j,Back,Block.Plank);
                 for(int x=left+1;x<=left+width-2;x++)
                     Add(x,5,Mid,roof);
                 for(int x=left+2;x<=left+width-3;x++)
-                    Add(x,5,Back,roof);
+                    Add(x,6,Back,roof);
             }
             else if(kind==1)
             {
-                // Bridge: three planks deep, piers and lamps on the near side.
+                // Bridge: near deck, then two darker plank courses receding underneath it; piers and lamps in front.
                 int height=rng.Next(2,4);
                 for(int i=0;i<height;i++) { Add(1,i,Front,baseBlock); Add(7,i,Front,baseBlock); }
                 Add(2,height-1,Front,Block.Timber); Add(6,height-1,Front,Block.Timber);
-                for(int i=0;i<9;i++) { Add(i,height,Front,Block.Plank); Add(i,height,Mid,Block.Plank); Add(i,height,Back,Block.Plank); }
+                for(int i=0;i<9;i++) { Add(i,height,Front,Block.Plank); Add(i,height-1,Mid,Block.Plank); Add(i,height-2,Back,Block.Plank); }
                 foreach(int c in new[]{0,8}) { Add(c,height+1,Front,Block.Timber); Add(c,height+2,Front,Block.Lamp); }
             }
             else if(kind==2)
             {
-                // Tree: grass slab two deep, canopy spreads across all layers.
+                // Tree: grass in front, trunk and main canopy in the middle, a darker leaf cap behind.
                 int center=rng.Next(3,6);
-                for(int i=-2;i<=2;i++) { Add(center+i,0,Front,Block.Grass); Add(center+i,0,Mid,Block.Grass); }
+                for(int i=-2;i<=2;i++) Add(center+i,0,Front,Block.Grass);
                 int h=rng.Next(3,5);
                 for(int i=1;i<=h;i++) Add(center,i,Mid,Block.Timber);
                 for(int j=-1;j<=1;j++)
@@ -92,15 +95,15 @@ namespace LittleCoal
                     for(int k=-spread;k<=spread;k++)
                         if(j==1 || k!=0) Add(center+k,h+j,Mid,Block.Leaf);
                 }
-                for(int k=-1;k<=1;k++) Add(center+k,h,Back,Block.Leaf);
-                Add(center,h+1,Back,Block.Leaf);
+                for(int k=-2;k<=2;k++) Add(center+k,h+2,Back,Block.Leaf);
+                Add(center-2,h+1,Back,Block.Leaf); Add(center+2,h+1,Back,Block.Leaf);
                 Add(center-1,h-1,Front,Block.Leaf); Add(center+1,h-1,Front,Block.Leaf);
                 Add(center-1,h,Front,Block.Leaf); Add(center+1,h,Front,Block.Leaf);
                 Add(center+(mirror?2:-2),h-2,Front,Block.Lamp);
             }
             else
             {
-                // Tower: facade in front, crown merlons stagger back through the layers.
+                // Tower: facade and crown in front, two darker crown tiers peeking out above and between.
                 int height=rng.Next(4,7);
                 for(int j=0;j<height;j++)
                 {
@@ -110,10 +113,10 @@ namespace LittleCoal
                 }
                 for(int i=2;i<=6;i++) Add(i,height,Front,Block.Stone);
                 for(int i=2;i<=6;i+=2) Add(i,height+1,Front,baseBlock);
-                for(int i=3;i<=5;i++) Add(i,height,Mid,Block.Stone);
-                Add(3,height+1,Mid,baseBlock); Add(5,height+1,Mid,baseBlock);
-                Add(4,height,Back,Block.Stone);
-                Add(4,height+1,Back,baseBlock);
+                for(int i=3;i<=5;i++) Add(i,height+1,Mid,Block.Stone);
+                Add(3,height+2,Mid,baseBlock); Add(5,height+2,Mid,baseBlock);
+                for(int i=3;i<=5;i++) Add(i,height+2,Back,Block.Stone);
+                Add(4,height+3,Back,baseBlock);
             }
             if(Built.Count==0) Anchor=Pending;
         }
@@ -205,21 +208,11 @@ namespace LittleCoal
         public double SeatX { get { return Room.Couch+seats[Member]*Room.Scale; } }
         public double WorkX
         {
-            get
-            {
-                Piece item=Site.Plan.Peek();
-                int behind=Site.Anchor-item.Layer;
-                return Site.Start+(item.Col+.5)*Room.Unit+behind*Decor.Dx(Room.Unit);
-            }
+            get { return Site.Start+(Site.Plan.Peek().Col+.5)*Room.Unit; }
         }
         public double WorkY
         {
-            get
-            {
-                Piece item=Site.Plan.Peek();
-                int behind=Site.Anchor-item.Layer;
-                return -(item.Row+.5)*Room.Unit-behind*Decor.Dy(Room.Unit);
-            }
+            get { return -(Site.Plan.Peek().Row+.5)*Room.Unit; }
         }
 
         public void StopActivity()
