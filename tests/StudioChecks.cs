@@ -97,6 +97,13 @@ namespace LittleCoal
                 site.Design(room.Rng,i);
                 while(site.Plan.Count>0) site.Commit();
                 Verify(site.Built.Count>0,"rebuild "+i);
+                bool behindLayer=false; int grounded=0;
+                foreach(Piece b in site.Built)
+                {
+                    if(b.Layer!=site.Anchor) behindLayer=true;
+                    if(b.Layer==site.Anchor && b.Row==0) grounded++;
+                }
+                Verify(behindLayer && grounded>0,"three depth layers "+i);
             }
         }
 
