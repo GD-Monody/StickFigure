@@ -314,7 +314,7 @@ namespace LittleCoal
         public static void Run()
         {
             CheckRoll(); CheckPlans(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
-            CheckWindowDuck(); CheckWindowFinish();
+            CheckWindowDuck(); CheckWindowIdle(); CheckWindowStart(); CheckWindowFinish();
         }
 
         static void CheckWindowDuck()
@@ -394,6 +394,65 @@ namespace LittleCoal
             room.SyncWindows(new[]{cover});
             Advance(p,120);
             Require(p.DuckTarget==0 && p.Duck<.1,"builder stays standing after clearing the window");
+        }
+
+        static void CheckWindowIdle()
+        {
+            var screen=new Rectangle(0,0,1200,800);
+            var room=new Studio(screen,1,42);
+            room.Auto=false;
+            var cover=new WindowFrame(new IntPtr(93),
+                new Rectangle(330,screen.Top,380,screen.Bottom-78-screen.Top),true);
+            room.SyncWindows(new[]{cover});
+            var p=Actor(screen,520,0,1);
+            p.Room=room;
+            p.Command(Act.Idle);
+            Advance(p,40);
+            Require(!p.DesktopBuilder && !p.BehindWindow,"an idle pet under a window stays in front");
+            int covered=0,open=0;
+            using(var bmp=new Bitmap(300,300))
+            using(var g=Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                Point origin=new Point((int)Math.Round(p.X)-150,(int)Math.Round(p.Y)-154);
+                p.ClipToWindow(g,origin);
+                p.ClipBehindWindows(g,origin);
+                Drawing.Draw(g,p,150,154,(float)p.Scale);
+                for(int y=0;y<300;y++) for(int x=0;x<300;x++)
+                    if(bmp.GetPixel(x,y).A>0)
+                    {
+                        if(cover.Bounds.Contains(origin.X+x,origin.Y+y)) covered++; else open++;
+                    }
+            }
+            Require(covered>10 && open>0,"idle pet paints over the window instead of hiding behind it");
+        }
+
+        static void CheckWindowStart()
+        {
+            var screen=new Rectangle(0,0,1200,800);
+            var room=new Studio(screen,1,42);
+            room.Auto=false;
+            var p=Actor(screen,140,2,1);
+            p.Room=room;
+            Require(p.VisitStudio(false,true),"under-window builder assigned");
+            int spot=(int)Math.Round(p.WorkX-46*p.Scale);
+            var cover=new WindowFrame(new IntPtr(94),
+                new Rectangle(spot-110,screen.Top,380,screen.Bottom-78-screen.Top),true);
+            // The pet is already beneath the window when the job starts.
+            p.X=spot+80; p.Facing=-1;
+            room.SyncWindows(new[]{cover});
+            Advance(p,1);
+            Require(!p.BehindWindow,"a builder starting under a window stays in front at first");
+            bool switched=false;
+            double duckAtSwitch=1;
+            for(int i=0;i<4000 && p.Action!=Act.Work;i++)
+            {
+                Advance(p,1);
+                if(!switched && p.BehindWindow) { switched=true; duckAtSwitch=p.Duck; }
+            }
+            Require(switched,"builder ducks first before slipping behind the window");
+            Require(duckAtSwitch>.3,"layer switches only after the head is low enough");
+            Require(p.Action==Act.Work && p.BehindWindow,"under-window builder works behind the window");
         }
 
         static void CheckWindowFinish()

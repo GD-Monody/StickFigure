@@ -365,6 +365,7 @@ namespace LittleCoal
         public bool Busy { get { return Site!=null || HeadingHome; } }
         public double Duck, DuckTarget;
         public bool BehindWindow;
+        public bool BehindStay;
         public bool DesktopBuilder
         {
             get
@@ -390,6 +391,7 @@ namespace LittleCoal
         public void StopActivity()
         {
             if(!Busy) return;
+            BehindStay=false;
             bool elevated=Action==Act.Lounge && Y<Area.Bottom-1;
             if(Site!=null)
             {
@@ -463,32 +465,50 @@ namespace LittleCoal
             Y=Area.Bottom+(Room.CouchY-Area.Bottom)*t*(2-t);
         }
 
-        // A desktop builder ducks only while it crosses a side edge of a window.
-        // Once under the window it stands up again and stays behind that window.
+        // Only a pet on a desktop building job (or waving goodbye after the last
+        // block) uses the window's back layer. Ordinary idle or strolling pets stay
+        // in front. The switch happens while ducking at the window's side edge.
         void UpdateDuck(double dt)
         {
             double want=0;
             bool under=false;
-            if(Room!=null && Room.Visible && Room.Area==Area && Room.DesktopBehind
-                && !InWindow && !OnShelf && Action!=Act.Held && Action!=Act.Climb)
+            bool onDesk=Room!=null && Room.Visible && Room.Area==Area && Room.DesktopBehind
+                && !InWindow && !OnShelf && Action!=Act.Held && Action!=Act.Climb;
+            bool involved=onDesk && (DesktopBuilder || BehindStay);
+            if(involved)
             {
                 const double stand=98, crouch=67, band=34;
-                bool ducking=(DesktopBuilder || BehindWindow) && Action==Act.Walk;
+                double enterNeed=0;
                 foreach(WindowFrame w in Room.Frames)
                 {
                     if(w.Bounds.Top>=Y || w.Bounds.Bottom<=Y-stand*Scale) continue;
-                    if(X>w.Bounds.Left && X<w.Bounds.Right && w.Bounds.Bottom<Y) under=true;
-                    if(!ducking) continue;
-                    double edge=Math.Min(Math.Abs(X-w.Bounds.Left),Math.Abs(X-w.Bounds.Right));
-                    if(edge>=band*Scale) continue;
                     double available=(Y-w.Bounds.Bottom)/Scale;
                     double need=(stand-available)/(stand-crouch);
+                    if(X>w.Bounds.Left && X<w.Bounds.Right && w.Bounds.Bottom<Y)
+                    {
+                        under=true;
+                        if(need>enterNeed) enterNeed=need;
+                    }
+                    if(Action!=Act.Walk) continue;
+                    double edge=Math.Min(Math.Abs(X-w.Bounds.Left),Math.Abs(X-w.Bounds.Right));
+                    if(edge>=band*Scale) continue;
                     if(need>want) want=need;
                 }
+                if(under)
+                {
+                    // Slip into the back layer only once the head is low enough to
+                    // clear the window's lower edge. A job that starts under a window
+                    // makes the pet duck in place first.
+                    if(!BehindWindow && (BehindStay || Duck>=enterNeed-.03)) BehindWindow=true;
+                    if(!BehindWindow && enterNeed>want) want=enterNeed;
+                }
+                else BehindWindow=false;
+                if(BehindStay && !under) BehindStay=false;
             }
-            // Stay behind the window after the last block is placed, while waving and
-            // until the walk home actually passes the window edge.
-            BehindWindow=under;
+            else BehindWindow=false;
+            // BehindStay is set when the last block is placed and lasts while waving
+            // and until the walk out actually passes the window edge. Without it a
+            // pet that simply idles under a window would be hidden behind it.
             DuckTarget=Pet.Limit(want,0,1);
             Duck+=(DuckTarget-Duck)*(1-Math.Exp(-13*dt));
         }
@@ -534,6 +554,7 @@ namespace LittleCoal
                     StopActivity();
                     finished.Cooldown=Room.Time+55+random.NextDouble()*40;
                     Heart=1.2;
+                    BehindStay=true;
                     Change(Act.Wave,1.8);
                     return true;
                 }
