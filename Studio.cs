@@ -196,7 +196,7 @@ namespace LittleCoal
                     {
                         int x=j%2==0?k:width-1-k;
                         Block b=x==0 || x==width-1 ? Block.StrippedOak :
-                            x==door ? (j==0?Block.Door:Block.DoorTop) :
+                            x==door && j<=1 ? (j==0?Block.Door:Block.DoorTop) :
                             j==0 ? (x==3?Block.Bench:Block.Stone) :
                             x==2 || x==4 ? Block.Glass : Block.WhiteTerracotta;
                         Add(left+x,j,Front,b);

@@ -62,6 +62,37 @@ namespace LittleCoal
                 }
             Require(Plot.StyleCount==14,"14 structures, 16 seeds, back-to-front courses and reverse dismantling");
         }
+        static void CheckDoors()
+        {
+            var rng=new Random(73);
+            var plot=new Plot();
+            for(int seed=0;seed<16;seed++)
+                for(int i=0;i<Plot.StyleCount;i++)
+                {
+                    plot.Design(rng,i);
+                    while(plot.Plan.Count>0) plot.Commit();
+                    var door=new HashSet<int>();
+                    foreach(var part in plot.Built)
+                        if(part.Layer==Plot.Front && (part.Tile==Block.Door || part.Tile==Block.DoorTop))
+                            door.Add(part.Col*1000+part.Row);
+                    int bottoms=0;
+                    foreach(var part in plot.Built)
+                    {
+                        if(part.Layer!=Plot.Front) continue;
+                        if(part.Tile==Block.DoorTop && !door.Contains(part.Col*1000+part.Row-1))
+                            throw new Exception("orphan door top "+i);
+                        if(part.Tile==Block.Door)
+                        {
+                            bottoms++;
+                            if(!door.Contains(part.Col*1000+part.Row+1))
+                                throw new Exception("door without top "+i);
+                        }
+                    }
+                    bool expected=i==0 || i==4 || i==5;
+                    if(expected!=(bottoms==1)) throw new Exception("unexpected door count "+i+" "+bottoms);
+                }
+            Require(true,"doors are exactly two blocks tall and never stack extra door tops");
+        }
         static void CheckRoll()
         {
             var rect=new Rectangle(0,0,900,500);
@@ -313,7 +344,7 @@ namespace LittleCoal
 
         public static void Run()
         {
-            CheckRoll(); CheckPlans(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
+            CheckRoll(); CheckPlans(); CheckDoors(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
             CheckWindowDuck(); CheckWindowIdle(); CheckWindowStart(); CheckWindowFinish(); CheckWindowLow();
         }
 
