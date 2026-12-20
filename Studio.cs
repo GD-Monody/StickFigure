@@ -484,7 +484,8 @@ namespace LittleCoal
                     if(w.Bounds.Top>=Y || w.Bounds.Bottom<=Y-stand*Scale) continue;
                     double available=(Y-w.Bounds.Bottom)/Scale;
                     double need=(stand-available)/(stand-crouch);
-                    if(X>w.Bounds.Left && X<w.Bounds.Right && w.Bounds.Bottom<Y)
+                    bool inside=X>w.Bounds.Left && X<w.Bounds.Right && w.Bounds.Bottom<Y;
+                    if(inside)
                     {
                         under=true;
                         if(need>enterNeed) enterNeed=need;
@@ -492,7 +493,16 @@ namespace LittleCoal
                     if(Action!=Act.Walk) continue;
                     double edge=Math.Min(Math.Abs(X-w.Bounds.Left),Math.Abs(X-w.Bounds.Right));
                     if(edge>=band*Scale) continue;
-                    if(need>want) want=need;
+                    // Duck only for the moment of crossing: approaching the window
+                    // from outside, or still behind it and about to walk out. Once
+                    // the layer switches, want drops to zero and the pet stands up.
+                    bool toward;
+                    if(inside)
+                        toward=BehindWindow && ((Facing<0 && X-w.Bounds.Left<band*Scale)
+                            || (Facing>0 && w.Bounds.Right-X<band*Scale));
+                    else
+                        toward=(X<=w.Bounds.Left && Facing>0) || (X>=w.Bounds.Right && Facing<0);
+                    if(toward && need>want) want=need;
                 }
                 if(under)
                 {

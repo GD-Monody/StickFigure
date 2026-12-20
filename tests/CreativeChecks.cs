@@ -452,7 +452,9 @@ namespace LittleCoal
             }
             Require(switched,"builder ducks first before slipping behind the window");
             Require(duckAtSwitch>.3,"layer switches only after the head is low enough");
-            Require(p.Action==Act.Work && p.BehindWindow,"under-window builder works behind the window");
+            Advance(p,60);
+            Require(p.Duck<.08 && p.BehindWindow,"builder stands up right after slipping behind");
+            Advance(p,1);
         }
 
         static void CheckWindowFinish()
