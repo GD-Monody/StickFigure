@@ -52,6 +52,7 @@ namespace LittleCoal
             Check(p.ReleaseInside(new Point(500,355)) && p.StandingOn==b.Id,"drop enters foremost client");
             Advance(p,110,b,a);
             Check(p.InWindow && p.Y==694 && p.Action==Act.Walk,"land and walk inside client");
+            Check(p.WindowLayer && p.NeedsBackLayer,"inside a window belongs behind the sofa");
             p.Stay=true;
             p.Command(Act.Idle);
             var moved=Frame(12,340,170,470,465);
@@ -77,6 +78,7 @@ namespace LittleCoal
             }
             Advance(p,150);
             Check(!p.InWindow && !p.OnShelf && p.Y==800,"host removed returns to taskbar");
+            Check(!p.WindowLayer && !p.NeedsBackLayer,"pet back on the taskbar returns to the front layer");
             Map(p,max);
             Check(!p.CanVisit && p.EnterWindow(),"maximized client without ledges");
             Advance(p,520,max);

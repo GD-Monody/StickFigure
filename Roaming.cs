@@ -22,6 +22,17 @@ namespace LittleCoal
         public bool OnShelf { get { return support.Valid && !InWindow; } }
         public bool OnControl { get { return support.Valid && support.Control; } }
         public IntPtr StandingOn { get { return support.Id; } }
+        // Pets on a window ledge, inside a client, climbing a window edge or
+        // flying towards one belong to the window layer. The sofa sits in front
+        // of that layer, so it hides them instead of being covered by them.
+        public bool WindowLayer {
+            get {
+                if(InWindow || OnShelf || Action==Act.Climb) return true;
+                if(Air) return destination.Valid || support.Inside;
+                return false;
+            }
+        }
+        public bool NeedsBackLayer { get { return BehindWindow || DesktopBuilder || WindowLayer; } }
         public bool Travelling { get { return destination.Valid || returning || Busy || pendingTrip.Valid || Action==Act.Climb; } }
         public bool CanVisit { get { return !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickWindow().Valid; } }
         public bool CanClimb { get { return Member>=0 && !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickSurface(true).Valid; } }

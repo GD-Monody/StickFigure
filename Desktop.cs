@@ -460,10 +460,11 @@ namespace LittleCoal
         }
 
         // The sofa window is the frontmost layer. Pets normally stand above it;
-        // only a desktop builder (and the pet still waving behind a window) drops
-        // below the sofa window. ClipBehindWindows still cuts ordinary windows out
-        // of its bitmap, so those windows hide the pet as well.
-        internal bool BackLayer { get { return pet.BehindWindow || pet.DesktopBuilder; } }
+        // a desktop builder (and the pet still waving behind a window) drops below
+        // it, and so does anyone on the window layer itself: on a window ledge,
+        // inside a window, climbing its edge or flying towards it. ClipBehindWindows
+        // still cuts ordinary windows out of the bitmap for desktop builders.
+        internal bool BackLayer { get { return pet.NeedsBackLayer; } }
         internal void ApplyLayerOrder(bool force=false)
         {
             bool behind=BackLayer;

@@ -42,6 +42,8 @@ namespace LittleCoal
         }
         public static void Run()
         {
+            var idle=new Pet(area,1,42,2); idle.Explore=false;
+            Require(!idle.WindowLayer && !idle.NeedsBackLayer,"taskbar idle pet stays in front of the sofa");
             var win=new WindowFrame(new IntPtr(71),new Rectangle(380,260,480,340),true);
             foreach(double scale in new[]{.75,1,1.45,2.175})
             foreach(int side in new[]{1,-1})
@@ -54,12 +56,15 @@ namespace LittleCoal
                     if(i%4==0) Map(p,win);
                     p.Step(.01,far);
                     jump|=p.Action==Act.Jump;
+                    if((jump || p.Action==Act.Climb) && !(p.WindowLayer && p.NeedsBackLayer))
+                        throw new Exception("window trip left the window layer at "+p.Action);
                     if(p.Action!=Act.Climb || p.Mantle>0) continue;
                     if(!jump || p.Facing!=side) throw new Exception("missing takeoff or wrong side");
                     CheckContact(p,win.Bounds);
                     grips++;
                 }
                 Require(grips>20 && p.OnShelf && p.Y==win.Bounds.Top,"floating window contact "+side+" at "+scale);
+                Require(p.WindowLayer && p.NeedsBackLayer,"window ledge belongs behind the sofa");
             }
             var grounded=new WindowFrame(win.Id,new Rectangle(380,260,480,700),true);
             var q=Place(area,grounded,880,1);
