@@ -594,7 +594,19 @@ namespace LittleCoal
                 result=BlendPose(result,stand,invert);
             }
             if(act==Act.Lounge) result=BlendPose(result,LoungePose(p,t),Ease(a/.51));
-            if(p.Duck>.001) result=BlendPose(result,DuckPose(p),p.Duck);
+            if(p.Duck>.001)
+            {
+                Pose duck=DuckPose(p);
+                if(act==Act.Walk)
+                {
+                    // Keep the walking feet so a ducked walk does not turn into a slide.
+                    duck.LeftFoot=result.LeftFoot;
+                    duck.RightFoot=result.RightFoot;
+                    duck.LeftKnee=Joint(duck.Hip,duck.LeftFoot,23,1);
+                    duck.RightKnee=Joint(duck.Hip,duck.RightFoot,23,1);
+                }
+                result=BlendPose(result,duck,p.Duck);
+            }
             if(act==Act.Idle && p.RestFacing==p.Facing && p.Time<p.StopUntil)
             {
                 double settle=Ease((p.Time-p.StopAt)/.245);

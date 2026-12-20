@@ -462,18 +462,19 @@ namespace LittleCoal
             Y=Area.Bottom+(Room.CouchY-Area.Bottom)*t*(2-t);
         }
 
-        // A desktop builder ducks as it passes under the lower edge of a window.
-        // The target is the amount needed to put its head under that edge.
+        // A desktop builder ducks only while it crosses a side edge of a window.
+        // Once under the window it stands up again and stays behind that window.
         void UpdateDuck(double dt)
         {
             double want=0;
-            if(DesktopBuilder)
+            if(DesktopBuilder && Action==Act.Walk)
             {
-                const double stand=98, crouch=67;
+                const double stand=98, crouch=67, band=34;
                 foreach(WindowFrame w in Room.Frames)
                 {
-                    if(w.Bounds.Right<=X-30*Scale || w.Bounds.Left>=X+30*Scale) continue;
-                    if(w.Bounds.Bottom<=Y-stand*Scale || w.Bounds.Top>=Y) continue;
+                    if(w.Bounds.Top>=Y || w.Bounds.Bottom<=Y-stand*Scale) continue;
+                    double edge=Math.Min(Math.Abs(X-w.Bounds.Left),Math.Abs(X-w.Bounds.Right));
+                    if(edge>=band*Scale) continue;
                     double available=(Y-w.Bounds.Bottom)/Scale;
                     double need=(stand-available)/(stand-crouch);
                     if(need>want) want=need;

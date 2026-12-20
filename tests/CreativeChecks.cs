@@ -332,14 +332,33 @@ namespace LittleCoal
             var cover=new WindowFrame(new IntPtr(91),
                 new Rectangle(spot-110,screen.Top,380,screen.Bottom-78-screen.Top),true);
             room.SyncWindows(new[]{cover});
-            for(int i=0;i<4000 && p.Action!=Act.Work;i++) Advance(p,1);
+            double maxDuck=0,peakTop=0,lastDuckFoot=double.NaN;
+            bool stepping=false;
+            for(int i=0;i<4000 && p.Action!=Act.Work;i++)
+            {
+                Advance(p,1);
+                if(p.Duck>maxDuck)
+                {
+                    maxDuck=p.Duck;
+                    peakTop=p.Y+Drawing.Sample(p).Head.Y-11*p.Scale;
+                }
+                if(p.Duck>.45)
+                {
+                    double footX=Drawing.Sample(p).LeftFoot.X;
+                    if(!double.IsNaN(lastDuckFoot) && Math.Abs(footX-lastDuckFoot)>.03) stepping=true;
+                    lastDuckFoot=footX;
+                }
+            }
+            Require(maxDuck>.45,"builder ducks while crossing the window edge");
             Require(p.Action==Act.Work,"builder reaches the desk site under the window");
+            Require(peakTop>=cover.Bounds.Bottom-2*p.Scale,"ducked head clears the window's lower edge");
+            Require(peakTop>standingTop+12*p.Scale,"duck lowers the head by the needed amount");
+            Require(stepping,"ducked walk keeps stepping instead of sliding");
+
             Advance(p,120);
-            Require(p.DuckTarget>.5 && p.Duck>.45,"foreground window makes the builder duck");
-            Pose duck=Drawing.Sample(p);
-            double duckedTop=p.Y+duck.Head.Y-11*p.Scale;
-            Require(duckedTop>=cover.Bounds.Bottom-2*p.Scale,"ducked head clears the window's lower edge");
-            Require(duckedTop>standingTop+12*p.Scale,"duck lowers the head by the needed amount");
+            Require(p.DuckTarget==0 && p.Duck<.05,"builder stands up again under the window");
+            Pose atWork=Drawing.Sample(p);
+            Require(p.Y+atWork.Head.Y-11*p.Scale<cover.Bounds.Bottom-2*p.Scale,"standing builder's head reaches up behind the window");
 
             double saved=p.Duck;
             p.Duck=0;
@@ -358,7 +377,7 @@ namespace LittleCoal
                         if(cover.Bounds.Contains(origin.X+x,origin.Y+y)) clipped++; else kept++;
                     }
             }
-            Require(clipped==0 && kept>0,"window cuts the builder's overlay where they overlap");
+            Require(clipped==0 && kept>0,"standing builder's overlay is cut where the window overlaps");
             using(var bmp=new Bitmap(300,300))
             using(var g=Graphics.FromImage(bmp))
             {
@@ -374,7 +393,7 @@ namespace LittleCoal
             cover.Bounds.Offset(4000,0);
             room.SyncWindows(new[]{cover});
             Advance(p,120);
-            Require(p.DuckTarget==0 && p.Duck<.1,"builder rises after clearing the window");
+            Require(p.DuckTarget==0 && p.Duck<.1,"builder stays standing after clearing the window");
         }
 
         public static void Preview(string encoder)
