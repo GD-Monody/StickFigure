@@ -314,7 +314,7 @@ namespace LittleCoal
         public static void Run()
         {
             CheckRoll(); CheckPlans(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
-            CheckWindowDuck();
+            CheckWindowDuck(); CheckWindowFinish();
         }
 
         static void CheckWindowDuck()
@@ -394,6 +394,58 @@ namespace LittleCoal
             room.SyncWindows(new[]{cover});
             Advance(p,120);
             Require(p.DuckTarget==0 && p.Duck<.1,"builder stays standing after clearing the window");
+        }
+
+        static void CheckWindowFinish()
+        {
+            var screen=new Rectangle(0,0,1200,800);
+            var room=new Studio(screen,1,42);
+            room.Auto=false;
+            var p=Actor(screen,140,2,1);
+            p.Room=room;
+            Require(p.VisitStudio(false,true),"finish wave builder is assigned");
+            int spot=(int)Math.Round(p.WorkX-46*p.Scale);
+            var cover=new WindowFrame(new IntPtr(92),
+                new Rectangle(spot-110,screen.Top,380,screen.Bottom-78-screen.Top),true);
+            room.SyncWindows(new[]{cover});
+            int guard=0;
+            while(p.Action!=Act.Work && guard++<4000) Advance(p,1);
+            Require(p.Action==Act.Work,"finish wave builder reaches the window site");
+            while(p.Action!=Act.Wave && guard++<40000) Advance(p,1);
+            Require(p.Action==Act.Wave,"builder waves after finishing the building");
+            Require(!p.DesktopBuilder && p.BehindWindow,"finish wave stays behind the window");
+            int clipped=0,kept=0;
+            using(var bmp=new Bitmap(300,300))
+            using(var g=Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                Point origin=new Point((int)Math.Round(p.X)-150,(int)Math.Round(p.Y)-154);
+                p.ClipToWindow(g,origin);
+                p.ClipBehindWindows(g,origin);
+                Drawing.Draw(g,p,150,154,(float)p.Scale);
+                for(int y=0;y<300;y++) for(int x=0;x<300;x++)
+                    if(bmp.GetPixel(x,y).A>0)
+                    {
+                        if(cover.Bounds.Contains(origin.X+x,origin.Y+y)) clipped++; else kept++;
+                    }
+            }
+            Require(clipped==0 && kept>0,"waving worker is still clipped behind the window");
+            p.WalkTo(cover.Bounds.Left-80,30);
+            double leaveDuck=0;
+            bool ducked=false;
+            for(int i=0;i<3000 && p.X>cover.Bounds.Left-60;i++)
+            {
+                Advance(p,1);
+                if(p.BehindWindow)
+                {
+                    leaveDuck=Math.Max(leaveDuck,p.Duck);
+                    if(p.Duck>.4) ducked=true;
+                }
+            }
+            Require(ducked,"worker ducks again when walking out from behind the window");
+            Require(!p.BehindWindow,"worker is back in front after passing the window edge");
+            Advance(p,120);
+            Require(p.Duck<.05,"duck releases after clearing the window edge");
         }
 
         public static void Preview(string encoder)

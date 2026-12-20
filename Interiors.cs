@@ -197,7 +197,7 @@ namespace LittleCoal
         // working at a desktop site. The window cuts that part of the overlay away.
         public void ClipBehindWindows(Graphics g,Point origin)
         {
-            if(!DesktopBuilder) return;
+            if(!DesktopBuilder && !BehindWindow) return;
             double left=X-46*Scale, right=X+46*Scale;
             foreach(WindowFrame w in Room.Frames)
             {

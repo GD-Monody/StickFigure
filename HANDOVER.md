@@ -89,9 +89,9 @@ Start-Process -FilePath '.\StickFigure.exe'
 ## 桌面建筑层级
 
 - 默认开启托盘选项“窗口遮挡桌面建筑”。`Decor.Draw` 对所有桌面工地共用一个裁剪区，扣除普通应用窗口覆盖的矩形，提交中的方块、碎屑和火花也受此限制。完成桌面绘制后恢复裁剪区，窗口工地仅被排在宿主之前的窗口遮挡。沙发保持独立。
-- 桌面施工工人也参与窗户的前后关系。`Pet.DesktopBuilder`：`Room` 可见且同区、`DesktopBehind` 打开、`Site` 是非窗口工地、不在窗口/窗沿/空中、非 `Climb`/`Held`。`Layer.Paint` 在 `ClipToWindow` 之后调用 `ClipBehindWindows`，按 `Room.Frames` 把相交窗口的矩形从分层位图里 `ExcludeClip`，所以被窗口盖住的部分透明、能看见下方窗口。`Pet.Step` 每步调用 `UpdateDuck(dt)`，只在 `Action==Act.Walk` 且离某个窗口的左右边不足 `band=34×Scale` 时算低头量：窗口底边低于站姿头顶（98 个缩放单位）且高于地面时，按 `need=(98-available)/(98-67)` 取最大值，`DuckTarget` 存目标、`Duck` 以约 13/s 平滑趋近。进入窗口范围深处（离两边都超过 34×Scale）后目标归零，工人重新站直，以被窗口遮挡的图层继续行走和 `Act.Work`；离开时经过另一侧边缘再低头穿过。`Kinematics.DuckPose` 是前倾屈膝的低姿（头顶约 67 个缩放单位），`Drawing.Sample` 用 `BlendPose(result,duck,p.Duck)` 混入；行走中的 `duck` 保留当前 `result` 的左右脚坐标并重算膝盖，所以屈身时步态继续交替，不会变成平移。`StopActivity` 后自然站起。
+- 桌面施工工人也参与窗户的前后关系。`Pet.DesktopBuilder`：`Room` 可见且同区、`DesktopBehind` 打开、`Site` 是非窗口工地、不在窗口/窗沿/空中、非 `Climb`/`Held`。`Layer.Paint` 在 `ClipToWindow` 之后调用 `ClipBehindWindows`，按 `Room.Frames` 把相交窗口的矩形从分层位图里 `ExcludeClip`，所以被窗口盖住的部分透明、能看见下方窗口。`Pet.Step` 每步调用 `UpdateDuck(dt)`，只在 `Action==Act.Walk` 且离某个窗口的左右边不足 `band=34×Scale` 时算低头量：窗口底边低于站姿头顶（98 个缩放单位）且高于地面时，按 `need=(98-available)/(98-67)` 取最大值，`DuckTarget` 存目标、`Duck` 以约 13/s 平滑趋近。进入窗口范围深处（离两边都超过 34×Scale）后目标归零，工人重新站直，以被窗口遮挡的图层继续行走和 `Act.Work`；离开时经过另一侧边缘再低头穿过。`Kinematics.DuckPose` 是前倾屈膝的低姿（头顶约 67 个缩放单位），`Drawing.Sample` 用 `BlendPose(result,duck,p.Duck)` 混入；行走中的 `duck` 保留当前 `result` 的左右脚坐标并重算膝盖，所以屈身时步态继续交替，不会变成平移。`StopActivity` 后自然站起。完工后 `StopActivity` 会把 `Site` 置空，`DesktopBuilder` 随之变假；`BehindWindow` 记录“仍在窗下”的状态，使招手和之后的逗留仍走 `ClipBehindWindows` 并被窗口遮挡。它在 `UpdateDuck` 中每步刷新：在地面、不在窗口/窗沿、`DesktopBehind` 打开，身位在某个窗口左右边之内且窗口底边切入站姿头顶（且高于地面）时为真；行走低头量改由 `DesktopBuilder || BehindWindow` 决定，所以离开时仍会在边缘低头，走出窗口横向范围后 `BehindWindow` 变假、回到前面。`ClipBehindWindows` 的准入条件改为 `DesktopBuilder || BehindWindow`。
 - `Backdrop` 调用 `WindowMap.RefreshFrames` 复用窗口快照。`Studio.SyncWindows` 在窗口改变时更新版本号，确保没有工人活动时也能正确显示重新露出的建筑。透明或异形窗口仍按矩形近似。
-- `tests/CreativeChecks.cs` 使用非零图层原点测试部分遮挡、移动、最大化、切换和恢复。`CheckWindowDuck` 用 1200×800 的房间、底边离地 78 的窗口验证：工人能找到工地；经过窗口边缘时 `Duck` 超过 0.45 且低头后头顶低于窗沿并下降超过 12 个缩放单位；屈身行走时脚在换步；到窗口内的工地后 `DuckTarget` 回到 0、`Duck<.05`，站姿头顶高过窗沿（由窗口遮挡）；`ClipBehindWindows` 把窗口内的像素清零（不裁剪时该处有像素）；移开窗口后保持站直。`tests/WindowSmoke.cs` 使用真实窗口测到的边界验证左右两侧的像素。
+- `tests/CreativeChecks.cs` 使用非零图层原点测试部分遮挡、移动、最大化、切换和恢复。`CheckWindowDuck` 用 1200×800 的房间、底边离地 78 的窗口验证：工人能找到工地；经过窗口边缘时 `Duck` 超过 0.45 且低头后头顶低于窗沿并下降超过 12 个缩放单位；屈身行走时脚在换步；到窗口内的工地后 `DuckTarget` 回到 0、`Duck<.05`，站姿头顶高过窗沿（由窗口遮挡）；`ClipBehindWindows` 把窗口内的像素清零（不裁剪时该处有像素）；移开窗口后保持站直。`tests/WindowSmoke.cs` 使用真实窗口测到的边界验证左右两侧的像素。`CheckWindowFinish` 另开一组 1200×800 房间和底边离地 78 的窗口：工人完工后 `Action==Act.Wave`、`DesktopBuilder` 已为假但 `BehindWindow` 为真且渲染像素仍被窗口裁掉；`WalkTo` 出窗时再次低头（`Duck>.4`）、越过左窗边后 `BehindWindow` 变假、`Duck` 归零。
 
 ## 前滚翻、建筑和沙发
 
@@ -116,12 +116,12 @@ Start-Process -FilePath '.\StickFigure.exe'
 
 | 检查 | 结果 |
 | --- | --- |
-| `build.ps1 -Check` | 本次通过 221 项。`CheckWindowDuck` 重写后为 12 条断言：工人识别、边缘低头、到达窗下工地、低头后头顶低于窗沿、低头量足够、屈身行走仍在换步、窗下站直、站姿头顶回到窗沿高度、窗口内像素被裁剪（对照不裁剪时存在）、移开窗口后站直。此前 209 项里包含原尺寸风车的 14 项：150% DPI 下 48px 方块并避开沙发、占两个普通工地并保留邻位、完工后顶层方块入画、工作区变化后的重排、拆除期间保留位置与预约、清场后释放第二工地与背景高度、窗口风车适配客户区等。 |
+| `build.ps1 -Check` | 本次通过 229 项。`CheckWindowFinish` 增加 8 条断言：完工后挥手、挥手时仍在窗后（`!DesktopBuilder && BehindWindow`）、挥手渲染仍被窗口裁掉、走到窗边再次低头（`Duck>.4`）、越过窗边后 `BehindWindow` 归假、走出后 `Duck` 归零。`CheckWindowDuck` 重写后为 12 条断言：工人识别、边缘低头、到达窗下工地、低头后头顶低于窗沿、低头量足够、屈身行走仍在换步、窗下站直、站姿头顶回到窗沿高度、窗口内像素被裁剪（对照不裁剪时存在）、移开窗口后站直。此前 209 项里包含原尺寸风车的 14 项：150% DPI 下 48px 方块并避开沙发、占两个普通工地并保留邻位、完工后顶层方块入画、工作区变化后的重排、拆除期间保留位置与预约、清场后释放第二工地与背景高度、窗口风车适配客户区等。 |
 | 早期版本记录 | 108 项通过。在原有 81 项基础上新增 23 项 `ui:` 检查（`tests/UiChecks.cs`）：控件平台从窗口底边、窗沿和窗口内部起跳与落地，前窗遮挡切分，窗口和控件移动跟随，窄控件与靠顶过滤，行走越界，控件消失或间隙超过阈值时下落，身体裁剪，自动漫游选择攀爬。本机 PowerShell 执行策略禁止直接运行脚本，本次按相同的 csc 参数手工编译并运行 `tests/Check.exe`，结果一致。小红读书姿势后又修正了手部遮挡：手移到封面左右外缘，手臂曲线从书后绕到两侧，删除了压在封面上的手部圆点；重跑 104 项全部通过并用放大预览检查了外观。随后把曲奇换成下界疣（`Block.NetherWart`、`item/nether_wart`），贴图像素校验 5632 个采样（`GrassTop`、`TimberTop` 枚举与路径保留，平面画法下不再使用）；方块立体画法先做过正面挤出，又做过斜投影立方体，用户两次澄清后确定为泰拉瑞亚式伪 3D：平面 2D 贴图 + 三层深度（后 -1/屏幕面 0/前 1）共用同一方格网，不做位移和挤出；`Piece.Layer`、`Plot.Anchor/Pending`、四类结构各层方块重新排布（小屋窗后室内墙、屋顶三层台阶、桥面下三层木板、树冠三层、塔顶三层垛口），`Decor.Lit` 按层给亮度（1.0/0.8/0.62）并按到萤石的距离提亮周边，`tests/StudioChecks.cs` 的自主建造观察时间从 60 游戏秒延长到 100 游戏秒并增加 4 项 `three depth layers 0..3` 断言，共 108 项全部通过；四类结构放大预览确认了后层遮挡、明暗和窗后室内墙效果。之后又新增 11 个动作（鞠躬、敬礼、挠头、欢呼、指一指、打一套拳、踢一脚、原地踏步、侧手翻、前滚翻、倒立），在 `tests/MotionChecks.cs` 为它们补了绘制循环和 11 项针对性断言，共 120 项全部通过；树先改成对称的橡树形状，因树冠太规则又重做为随机椭圆叶团叠成的轮廓（删除悬空萤石灯），`build completion` 在新树下仍通过，四棵不同随机种子的树冠预览各不相同。 |
 | 真实 UI Automation 探针 | 用临时 WinForms 窗口（两个按钮、一个复选框、一个输入框，置顶）运行探针，约 1.2 秒内把 4 个控件识别为平台并保留；被前方窗口遮住时不产生站立点。临时探针程序已删除。 |
 | `tests/InsideChecks.cs` | 覆盖拖放命中、标题栏阻挡、遮挡裁剪、最大化窗口、翻入、跨窗、起跳连续性、半空缩放、关闭与自主离开。 |
 | `build.ps1 -WindowSmoke` | 真实临时窗口并排、重叠、隐藏三个阶段通过。检查窗沿分段、窗口内施工、抓边和沙发落点。主动将沙发提到前面后模拟拖动，用 `WindowFromPoint` 确认拖动中和松手后均可命中小红的头部，透明角落和移走后的沙发不拦截点击。 |
-| 正式程序 | 本次构建为 646656 字节，SHA-256 为 `AF8743DA6D957D14A0024B19ECE836B88AC7D06A8CFBBD735E232AF21CD1F165`。主程序、`dist` 及安装目录使用同一构建。旧版备份在本机 `tests\_before-sofa-88188cf.exe`。 |
+| 正式程序 | 本次构建为 646656 字节，SHA-256 为 `93553457345C3149ADB2D16E276141E4B52F0B6C7DA850A393216121BB73A4F0`。主程序、`dist` 及安装目录使用同一构建。旧版备份在本机 `tests\_before-sofa-88188cf.exe`。 |
 
 自动测试没有逐个操作第三方应用。交付前若修改了窗口逻辑，建议再手动走完下列路径。
 

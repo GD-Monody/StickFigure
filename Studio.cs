@@ -364,6 +364,7 @@ namespace LittleCoal
         public bool HeadingHome;
         public bool Busy { get { return Site!=null || HeadingHome; } }
         public double Duck, DuckTarget;
+        public bool BehindWindow;
         public bool DesktopBuilder
         {
             get
@@ -467,12 +468,17 @@ namespace LittleCoal
         void UpdateDuck(double dt)
         {
             double want=0;
-            if(DesktopBuilder && Action==Act.Walk)
+            bool under=false;
+            if(Room!=null && Room.Visible && Room.Area==Area && Room.DesktopBehind
+                && !InWindow && !OnShelf && Action!=Act.Held && Action!=Act.Climb)
             {
                 const double stand=98, crouch=67, band=34;
+                bool ducking=(DesktopBuilder || BehindWindow) && Action==Act.Walk;
                 foreach(WindowFrame w in Room.Frames)
                 {
                     if(w.Bounds.Top>=Y || w.Bounds.Bottom<=Y-stand*Scale) continue;
+                    if(X>w.Bounds.Left && X<w.Bounds.Right && w.Bounds.Bottom<Y) under=true;
+                    if(!ducking) continue;
                     double edge=Math.Min(Math.Abs(X-w.Bounds.Left),Math.Abs(X-w.Bounds.Right));
                     if(edge>=band*Scale) continue;
                     double available=(Y-w.Bounds.Bottom)/Scale;
@@ -480,6 +486,9 @@ namespace LittleCoal
                     if(need>want) want=need;
                 }
             }
+            // Stay behind the window after the last block is placed, while waving and
+            // until the walk home actually passes the window edge.
+            BehindWindow=under;
             DuckTarget=Pet.Limit(want,0,1);
             Duck+=(DuckTarget-Duck)*(1-Math.Exp(-13*dt));
         }
