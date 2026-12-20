@@ -157,6 +157,12 @@ namespace LittleCoal
             Check((thought.RightHand-thought.Head).Length<19,"think hand rests at chin");
             Check((thought.LeftHand-thought.RightArm).Length<4 && Math.Abs(thought.LeftHand.Y-thought.LeftArm.Y)<1 && thought.LeftHand.X-thought.LeftArm.X>10,"think forearm folds level across the belly");
             Check(thought.LeftArm.Y>thought.Chest.Y+10 && thought.RightHand.Y<thought.Chest.Y-5,"think arm forms the folded triangle");
+            Check((thought.Head-thought.Chest).Length>19,"orange think trace keeps the stretched neck of the reference");
+            var solidThinker=Actor(4,300,1);
+            solidThinker.Command(Act.Think);
+            Advance(solidThinker,60);
+            Pose solidThought=Drawing.Sample(solidThinker);
+            Check((solidThought.Head-solidThought.Chest).Length<16,"solid figures keep a short neck while thinking");
             var yawner=Actor(4,300,1);
             yawner.Command(Act.Yawn);
             Advance(yawner,90);
@@ -260,6 +266,7 @@ namespace LittleCoal
             Pose sky=Drawing.Sample(gazer);
             Check(sky.Head.Y<idleTop-2.5,"look up raises the chin");
             Check((sky.RightHand-sky.Head).Length<16,"look up shades the eyes with a hand");
+            Check((sky.Head-sky.Chest).Length<16 && sky.RightHand.Y<sky.Head.Y,"solid heads shade their brow without stretching the neck");
             using(var sheet=new Bitmap(1200,675))
             using(var g=Graphics.FromImage(sheet))
             {

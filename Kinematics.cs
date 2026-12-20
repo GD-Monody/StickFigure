@@ -319,12 +319,26 @@ namespace LittleCoal
             {
                 // Shade the eyes with one hand, tilt the head back and take in the window overhead.
                 double lift=Beat(a,.06,.42,2.25,2.72), sway=Sin(a*1.9), tilt=Sin(a*2.4);
-                hip.X+=1.6*lift;
-                back.X-=3.4*lift; back.Y-=1.6*lift;
-                neck.X+=(-4.2-1.2*sway)*lift;
-                neck.Y-=5.2*lift;
-                lh=Mix(lh,new V(-13,20),lift);
-                rh=Mix(rh,new V(12.5+.9*tilt,-21.5+.7*tilt),lift);
+                if(p.Member==2)
+                {
+                    hip.X+=1.6*lift;
+                    back.X-=3.4*lift; back.Y-=1.6*lift;
+                    neck.X+=(-4.2-1.2*sway)*lift;
+                    neck.Y-=5.2*lift;
+                    lh=Mix(lh,new V(-13,20),lift);
+                    rh=Mix(rh,new V(12.5+.9*tilt,-21.5+.7*tilt),lift);
+                }
+                else
+                {
+                    // Solid heads have no ring to borrow height from: keep the neck compact and
+                    // put the shading hand on the brow, relative to the head it belongs to.
+                    hip.X+=1.2*lift;
+                    back.X-=2.2*lift; back.Y-=1.5*lift;
+                    neck.X+=(-2.2-1.0*sway)*lift;
+                    neck.Y-=4.6*lift;
+                    lh=Mix(lh,new V(-13,20),lift);
+                    rh=Mix(rh,neck+new V(8.4+.5*tilt,-9.0+.4*tilt),lift);
+                }
                 relaxed=1-lift;
                 gesture=lift;
             }
@@ -531,6 +545,20 @@ namespace LittleCoal
                 gesture=launch+spread*(1-tuck);
             }
 
+            if(act==Act.Think && p.Member!=2)
+            {
+                // Solid-headed figures keep their earlier, gentler thinking pose so the neck stays
+                // short; the styled folded-arm trace from the screenshot is for orange's ring head only.
+                double ponder=Beat(a,.08,.5,2.05,2.55), nod=Beat(a,1.45,1.65,1.8,2.0);
+                hip.X-=1.2*ponder;
+                back.X+=.8*ponder;
+                neck.X+=1.8*ponder;
+                neck.Y+=.6*ponder+1.1*nod;
+                lh=Mix(lh,new V(9,16),ponder);
+                rh=Mix(rh,new V(4.6+.55*Sin(a*7),-4.6),ponder);
+                relaxed=1-ponder;
+                gesture=ponder*.5;
+            }
             if(sit>0)
             {
                 hip=Mix(hip,new V(-7,-5.7),sit);
@@ -594,7 +622,7 @@ namespace LittleCoal
                 stand.RightKnee=Joint(stand.Hip,stand.RightFoot,23,1);
                 result=BlendPose(result,stand,invert);
             }
-            if(act==Act.Think)
+            if(act==Act.Think && p.Member==2)
             {
                 // Traced from the reference screenshot: one elbow drops to the belly,
                 // its forearm crosses level to the other elbow, and that arm folds up
@@ -608,7 +636,7 @@ namespace LittleCoal
                 folded.LeftArm=new V(1.7,-59.3);
                 folded.LeftHand=new V(14.0,-59.6);
                 folded.RightArm=new V(16.7,-61.0);
-                folded.RightHand=folded.Head+new V(.644,.765)*(p.Member==2?16.07:11.3);
+                folded.RightHand=folded.Head+new V(.644,.765)*16.07;
                 folded.LeftFoot=new V(-12.2,-4.2);
                 folded.RightFoot=new V(14.6,-2.8);
                 folded.LeftKnee=new V(-6.0,-20.2);
