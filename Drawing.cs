@@ -80,6 +80,24 @@ namespace LittleCoal
             }
         }
 
+        static void Cookie(Graphics g,V p,double age)
+        {
+            double r = age < .82 ? 9 : age < 1.5 ? 6.6 : 4;
+            if (age < 1.85)
+            {
+                Oval(g,Ink,p,r+1.4,r+1.4);
+                Oval(g,Color.FromArgb(245,166,73),p,r,r);
+                foreach (V d in new V[]{new V(.42,-.42),new V(-.48,-.2),new V(-.08,.46),new V(.56,.24),new V(-.5,.42),new V(.1,-.6)})
+                    Oval(g,Color.FromArgb(92,52,22),p+d*r,r*.2,r*.2);
+            }
+            if (age > .8 && age < 2.1)
+            {
+                double t = (age-.8) % .67;
+                for (int i=0;i<4;i++)
+                    Oval(g,Color.FromArgb(214,158,92),p+new V((i-1)*13*t,5+80*t*t+i*2),1.4,1.4);
+            }
+        }
+
         public static void Draw(Graphics g, Pet pet, float cx, float cy, float scale)
         {
             GraphicsState root = g.Save();
@@ -221,9 +239,9 @@ namespace LittleCoal
                 if(pet.Room!=null && MinecraftArt.Ready)
                 {
                     int size=a<.82?18:a<1.5?13:8;
-                    if(a<1.85) Decor.Tile(g,Block.NetherWart,(int)snack.X-size/2,(int)snack.Y-size/2,size);
+                    if(a<1.85) Decor.Tile(g,Block.Cookie,(int)snack.X-size/2,(int)snack.Y-size/2,size);
                 }
-                else NetherWart(g,snack,a);
+                else Cookie(g,snack,a);
             }
             if (pet.Heart>0 && act!=Act.Flip && act!=Act.Cartwheel && act!=Act.Roll)
                 Heart(g,head+new V(13,-46+pet.Heart*16),8*Ease(pet.Heart*3));

@@ -19,6 +19,7 @@ namespace LittleCoal
             {Block.Door,"block/oak_door_bottom"}, {Block.DoorTop,"block/oak_door_top"},
             {Block.Gem,"block/diamond_ore"}, {Block.Pick,"item/diamond_pickaxe"},
             {Block.Book,"item/book"}, {Block.NetherWart,"item/nether_wart"},
+            {Block.Cookie,"item/cookie"},
             {Block.Bench,"block/crafting_table_front"}, {Block.Furnace,"block/furnace_front"},
             {Block.Shelf,"block/bookshelf"}, {Block.Apple,"item/apple"},
             {Block.GrassTop,"block/grass_block_top"}, {Block.TimberTop,"block/oak_log_top"},

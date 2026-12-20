@@ -313,7 +313,7 @@ namespace LittleCoal
                 label.Enabled=false;
                 menu.Items.Add(new ToolStripSeparator());
             }
-            Item("喂颗下界疣",delegate { ShowPet(); pet.Command(Act.Snack); });
+            Item("喂曲奇",delegate { ShowPet(); pet.Command(Act.Snack); });
             if (group)
             {
                 var leisure=Item("去沙发休息",delegate { pet.Room.Sofa=true; pet.Room.Revision++;pet.VisitStudio(true,true); });

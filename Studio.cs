@@ -5,7 +5,7 @@ using System.Drawing;
 namespace LittleCoal
 {
     enum Block { Air, Dirt, Grass, Stone, Timber, Plank, Glass, Roof, Brick, Leaf, Lamp, Door, DoorTop, Gem,
-        Pick, Book, NetherWart, Bench, Furnace, Shelf, Apple, GrassTop, TimberTop,
+        Pick, Book, NetherWart, Cookie, Bench, Furnace, Shelf, Apple, GrassTop, TimberTop,
         WhiteWool, WhiteTerracotta, StrippedOak, DarkOak, DarkOakLog, Birch,
         Iron, StoneBricks, RedWool, YellowWool, LitLamp, Web, Vines, OakLeaves, Shutter, Jungle }
     struct Piece
