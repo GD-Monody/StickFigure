@@ -311,39 +311,10 @@ namespace LittleCoal
             }
         }
 
-        static void CheckSofaMask()
-        {
-            var screen=new Rectangle(-1240,80,1200,840);
-            var room=new Studio(screen,1,55);
-            int w=room.SofaRect.Width,h=room.SofaRect.Height;
-            using(var layer=new Layer(w,h))
-            {
-                int left=w/4,right=w-left,mid=h/2;
-                layer.PaintSeatOffscreen(room,new WindowFrame[0]);
-                Require(layer.Pixels.GetPixel(left,mid).A>0 && layer.Pixels.GetPixel(right,mid).A>0,
-                    "sofa pixels present without covering windows");
-                var cover=new WindowFrame(new IntPtr(77),new Rectangle(room.SofaRect.Left,room.SofaRect.Top,w/2,h),true);
-                layer.PaintSeatOffscreen(room,new[]{cover});
-                Require(layer.Pixels.GetPixel(left,mid).A==0 && layer.Pixels.GetPixel(right,mid).A>0,
-                    "window hides the covered half of the sofa");
-                cover.Bounds.Offset(w/2,0);
-                layer.PaintSeatOffscreen(room,new[]{cover});
-                Require(layer.Pixels.GetPixel(left,mid).A>0 && layer.Pixels.GetPixel(right,mid).A==0,
-                    "moving window moves the sofa mask");
-                room.DesktopBehind=false;
-                layer.PaintSeatOffscreen(room,new[]{cover});
-                Require(layer.Pixels.GetPixel(right,mid).A>0,"desktop mask option off restores the whole sofa");
-                room.DesktopBehind=true;
-                layer.PaintSeatOffscreen(room,new WindowFrame[0]);
-                Require(layer.Pixels.GetPixel(left,mid).A>0 && layer.Pixels.GetPixel(right,mid).A>0,
-                    "removing window restores the sofa");
-            }
-        }
-
         public static void Run()
         {
             CheckRoll(); CheckPlans(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
-            CheckWindowDuck(); CheckWindowIdle(); CheckWindowStart(); CheckWindowFinish(); CheckWindowLow(); CheckSofaMask();
+            CheckWindowDuck(); CheckWindowIdle(); CheckWindowStart(); CheckWindowFinish(); CheckWindowLow();
         }
 
         static void CheckWindowDuck()

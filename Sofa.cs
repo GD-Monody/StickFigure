@@ -91,10 +91,10 @@ namespace LittleCoal
         readonly Stopwatch elapsed=Stopwatch.StartNew();
         readonly ContextMenuStrip menu=new ContextMenuStrip();
         readonly Timer timer=new Timer();
+        internal static IntPtr HandleForPets;
         Point grab;
         bool dragging,painted;
         Rectangle last;
-        WindowFrame[] seatFrames;
         public SofaWindow(Studio studio,Desktop[] team)
         {
             room=studio;
@@ -119,6 +119,11 @@ namespace LittleCoal
             Shown+=delegate { RefreshSeat(); timer.Start(); };
         }
         protected override bool ShowWithoutActivation { get { return true; } }
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            HandleForPets=Handle;
+        }
         protected override CreateParams CreateParams {
             get { var cp=base.CreateParams; cp.ExStyle|=0x08080080; return cp; }
         }
@@ -131,15 +136,7 @@ namespace LittleCoal
         void RaisePets()
         {
             foreach(var d in team)
-                if(d!=null && !d.IsDisposed && d.Visible) d.BringToFront();
-        }
-        static bool SameMask(WindowFrame[] a,WindowFrame[] b)
-        {
-            if(a==b) return true;
-            if(a==null || b==null || a.Length!=b.Length) return false;
-            for(int i=0;i<a.Length;i++)
-                if(a[i].Id!=b[i].Id || a[i].Bounds!=b[i].Bounds) return false;
-            return true;
+                if(d!=null && !d.IsDisposed && d.Visible) { d.BringToFront(); d.ApplyLayerOrder(true); }
         }
         void RefreshSeat()
         {
@@ -147,16 +144,15 @@ namespace LittleCoal
             timer.Interval=visible && !dragging && room.SofaFalling ? 16 : 40;
             if(!visible) { if(Visible) Hide(); painted=false; return; }
             if(!Visible) Show();
-            WindowFrame[] frames=room.DesktopBehind ? WindowMap.RefreshFrames(false) : null;
-            bool maskChanged=!SameMask(frames,seatFrames);
-            if(!painted || last!=room.SofaRect || maskChanged)
+            if(!painted || last!=room.SofaRect)
             {
-                // Moving the seat keeps its Z order. Repaint it only when the seat
-                // or the covering windows change, so windows also hide the sofa.
-                if(painted && last!=room.SofaRect) Location=room.SofaRect.Location;
-                layer.PaintSeat(Handle,room,frames);
-                seatFrames=frames;
-                if(!painted) RaisePets();
+                // The upholstery bitmap is static. Moving it also preserves its Z order.
+                if(painted) Location=room.SofaRect.Location;
+                else
+                {
+                    layer.PaintSeat(Handle,room);
+                    RaisePets();
+                }
                 // Reposition occupants now, without waiting for their animation timers.
                 foreach(var d in team)
                     if(d!=null && !d.IsDisposed && d.Visible) d.SyncSeat();
@@ -207,7 +203,7 @@ namespace LittleCoal
         }
         protected override void Dispose(bool disposing)
         {
-            if(disposing) { timer.Dispose(); menu.Dispose(); layer.Dispose(); }
+            if(disposing) { if(HandleForPets==Handle) HandleForPets=IntPtr.Zero; timer.Dispose(); menu.Dispose(); layer.Dispose(); }
             base.Dispose(disposing);
         }
     }

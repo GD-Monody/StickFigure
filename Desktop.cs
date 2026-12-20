@@ -59,20 +59,13 @@ namespace LittleCoal
             graphics.Restore(saved);
             Present(hwnd,pos);
         }
-        internal void PaintSeatOffscreen(Studio room,WindowFrame[] frames)
+        public void PaintSeat(IntPtr hwnd,Studio room)
         {
-            graphics.ResetClip();
             graphics.Clear(Color.Transparent);
-            var saved=graphics.Save();
-            // Decor.Seat expects screen coordinates; slide them onto the seat bitmap.
-            graphics.TranslateTransform(-room.SofaRect.Left,-room.SofaRect.Top);
-            Decor.Seat(graphics,room,frames);
-            graphics.Restore(saved);
-        }
-        internal Bitmap Pixels { get { return bitmap; } }
-        public void PaintSeat(IntPtr hwnd,Studio room,WindowFrame[] frames=null)
-        {
-            PaintSeatOffscreen(room,frames);
+            graphics.TranslateTransform(0,height);
+            graphics.ScaleTransform((float)room.Scale,(float)room.Scale);
+            Drawing.Couch(graphics);
+            graphics.ResetTransform();
             Present(hwnd,room.SofaRect.Location);
         }
         public void PaintScene(IntPtr hwnd,Studio room)
@@ -107,6 +100,7 @@ namespace LittleCoal
     sealed class Desktop : Form
     {
         [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr icon);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
 
         readonly Timer timer = new Timer();
         readonly Stopwatch clock = Stopwatch.StartNew();
@@ -124,6 +118,7 @@ namespace LittleCoal
         Icon badge;
         Point press, previous;
         bool down, dragging, hidden;
+        bool loweredLayer;
         double last, lastShelf, lastMove, grabX, grabY;
         int sizeIndex = 1;
         readonly double[] sizes = { .75, 1, 1.45 };
@@ -152,6 +147,7 @@ namespace LittleCoal
                 layer.Paint(Handle,pet);
                 tray.Visible=leader;
                 last = clock.Elapsed.TotalSeconds;
+                ApplyLayerOrder(true);
                 timer.Start();
             };
         }
@@ -203,6 +199,7 @@ namespace LittleCoal
             if(group) {pet.Room.Visible=true;pet.Room.Revision++;}
             Show();
             layer.Paint(Handle,pet);
+            ApplyLayerOrder(true);
             last=clock.Elapsed.TotalSeconds;
             timer.Start();
         }
@@ -461,6 +458,25 @@ namespace LittleCoal
             layer.Paint(Handle,pet);
         }
 
+        // The sofa window is the frontmost layer. Pets normally stand above it;
+        // only a desktop builder (and the pet still waving behind a window) drops
+        // below the sofa window. ClipBehindWindows still cuts ordinary windows out
+        // of its bitmap, so those windows hide the pet as well.
+        internal bool BackLayer { get { return pet.BehindWindow || pet.DesktopBuilder; } }
+        internal void ApplyLayerOrder(bool force=false)
+        {
+            bool behind=BackLayer;
+            if(!force && behind==loweredLayer) return;
+            if(behind)
+            {
+                IntPtr sofa=SofaWindow.HandleForPets;
+                if(sofa==IntPtr.Zero) return;
+                SetWindowPos(Handle,sofa,0,0,0,0,0x0001|0x0002|0x0010); // keep size/place, do not activate
+            }
+            else BringToFront();
+            loweredLayer=behind;
+        }
+
         void Tick(object sender,EventArgs args)
         {
             double now=clock.Elapsed.TotalSeconds;
@@ -483,6 +499,7 @@ namespace LittleCoal
             if (group && !dragging)
                 foreach (Desktop d in friends)
                     if (d!=this && !d.hidden && !d.down && !d.menu.Visible) pet.Meet(d.pet);
+            ApplyLayerOrder();
             layer.Paint(Handle,pet);
             int interval=pet.Age<.5 || pet.Time<pet.BlendStart+pet.BlendTime ? 15 :
                 pet.Action==Act.Sleep?70:pet.Action==Act.Idle||pet.Action==Act.Sit?40:15;
