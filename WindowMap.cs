@@ -12,7 +12,7 @@ namespace LittleCoal
     struct Ledge
     {
         public readonly IntPtr Id;
-        public readonly Rectangle Frame;
+        public readonly Rectangle Frame,Wall;
         public readonly int Left,Right;
         public readonly bool Inside;
         public readonly int Surface;
@@ -22,14 +22,14 @@ namespace LittleCoal
         public bool Control { get { return Key!=null; } }
         public Ledge(IntPtr id, Rectangle frame,int left,int right,bool inside=false)
         {
-            Id=id; Frame=frame; Left=left; Right=right; Inside=inside;
+            Id=id; Frame=Wall=frame; Left=left; Right=right; Inside=inside;
             Surface=inside?frame.Bottom-4:frame.Top;
             Key=null;
         }
-        public Ledge(IntPtr id, Rectangle frame,int left,int right,int top,string key)
+        public Ledge(IntPtr id, Rectangle frame,int left,int right,int top,string key,Rectangle wall)
         {
             Id=id; Frame=frame; Left=left; Right=right; Inside=true;
-            Surface=top;
+            Surface=top; Wall=wall;
             Key=key??"";
         }
         public bool Contains(double x,double inset)

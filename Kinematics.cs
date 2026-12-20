@@ -113,10 +113,46 @@ namespace LittleCoal
             };
         }
 
+        // Advance in wall coordinates. Each planted limb stays put until
+        // its partner takes over, even as the torso accelerates.
+        static V Grip(double travel,double x,double y)
+        {
+            double phase=travel%28;
+            double reach=Ease((phase-14)/14);
+            return new V(x-6*Sin(Math.PI*reach),y+phase-28*reach);
+        }
+
+        static Pose WallPose(Pet p,bool catching)
+        {
+            double m=catching?0:p.Mantle, edge=catching?20:p.GripX;
+            double lip=catching?-88:p.LipY;
+            double d=catching?0:p.ClimbTravel;
+            double fold=Beat(m,.14,.59,.73,1), rise=Ease(m/.22);
+            double lean=Sin(m*Math.PI);
+            V hip=new V(-2-3*lean,-46+18*fold);
+            V chest=hip+new V(5+10*lean,-27+5*fold);
+            V head=chest+new V(-3+12*lean,p.Member==2?-14:-11);
+            V lh=Mix(Grip(d,edge,-88),new V(edge+2,lip-2),rise);
+            V rh=Mix(Grip(d+14,edge,-88),new V(edge+7,lip-2),rise);
+            V lf=Grip(d+14,edge,-22),rf=Grip(d,edge,-22);
+            // Transfer weight from fingers to one bent leg before standing.
+            rf=Mix(rf,new V(edge+10,lip-2.75),Ease((m-.32)/.28));
+            rf=Mix(rf,new V(10,-2.75),Ease((m-.68)/.32));
+            lf=Mix(lf,new V(-10,-2.75),Ease((m-.59)/.36));
+            lh=Mix(lh,chest+new V(-14,24),Ease((m-.52)/.29));
+            rh=Mix(rh,chest+new V(14,24),Ease((m-.67)/.24));
+            return new Pose {
+                Hip=hip,Chest=chest,Head=head,LeftHand=lh,RightHand=rh,
+                LeftArm=Joint(chest,lh,15,-1),RightArm=Joint(chest,rh,15,-1),
+                LeftFoot=lf,RightFoot=rf,LeftKnee=Joint(hip,lf,23,1),RightKnee=Joint(hip,rf,23,1)
+            };
+        }
+
         internal static Pose Sample(Pet p)
         {
             int m=p.Member;
             Act act=p.Action;
+            if(act==Act.Climb) return WallPose(p,false);
             double a=p.Age, t=p.Time+1.37*m, u=p.Progress;
             bool sleep=act==Act.Sleep, walk=act==Act.Walk, run=walk && p.Running;
             double breath=Sin(t*(sleep?1.9:breathRate[m]));
@@ -433,29 +469,6 @@ namespace LittleCoal
                     gesture=0;
                 }
             }
-            else if(act==Act.Climb)
-            {
-                // Profile view against a wall on the right: hands and feet alternate upward,
-                // then the body leans over the lip to climb onto the ledge.
-                double c=a*8.5, rise=Sin(c), alt=Math.Cos(c);
-                double k=p.climbMantleTime>0 ? Pet.Limit(Ease((a-p.climbUpTime)/p.climbMantleTime),0,1) : 0;
-                hip.X-=2*k;
-                hip.Y+=.8*rise*(1-k);
-                back.X+=2.2+1.0*alt;
-                back.X=back.X+(20-back.X)*k;
-                back.Y=back.Y+(-25-back.Y)*k;
-                neck.X+=3.0;
-                neck.X=neck.X+(8-neck.X)*k;
-                rh=Mix(rh,new V(12+1.0*alt,-21+5*rise),1);
-                rh=Mix(rh,new V(14,12),k);
-                lh=Mix(lh,new V(12-1.0*alt,-21-5*rise),1);
-                lh=Mix(lh,new V(15,9),k);
-                lf=Mix(lf,new V(10-2*alt,-15-8*Math.Max(0,rise)),1);
-                lf=Mix(lf,new V(-4,-3),k);
-                rf=Mix(rf,new V(10+2*alt,-15-8*Math.Max(0,-rise)),1);
-                rf=Mix(rf,new V(6,-6),k);
-                relaxed=.15;
-            }
             else if(act==Act.Held)
             {
                 double swing=Pet.Limit(p.Swing*p.Facing,-1,1);
@@ -553,6 +566,7 @@ namespace LittleCoal
                 LeftArm=chest+elbow1,RightArm=chest+elbow2,LeftHand=chest+lh,RightHand=chest+rh,
                 LeftFoot=lf,RightFoot=rf,LeftKnee=Joint(hip,lf,23,1),RightKnee=Joint(hip,rf,23,1)
             };
+            if(p.ReachingWall) result=BlendPose(result,WallPose(p,true),Ease((u-.56)/.44));
             if(act==Act.Handstand)
             {
                 // Plant both hands and swing the legs up, balancing on the arms.

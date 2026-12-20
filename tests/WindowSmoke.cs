@@ -54,6 +54,25 @@ namespace LittleCoal
                 bool ok=back.Length==(phase==1?2:1) && front.Length==(phase==2?0:1);
                 var frames=WindowMap.Snapshot;
                 var host=Array.Find(frames,f=>f.Id==a);
+                if(phase==0)
+                {
+                    var climber=new Pet(area,scale,54,2);
+                    climber.Explore=false;
+                    climber.X=host.Bounds.Left-20*scale;
+                    climber.SetLedges(back,frames);
+                    bool trip=climber.VisitWindow(), jumped=false, caught=false;
+                    for(int tick=0;tick<1600 && !climber.OnShelf;tick++)
+                    {
+                        if(tick%5==0) climber.SetLedges(back,frames);
+                        climber.Step(.01,Point.Empty);
+                        jumped|=climber.Action==Act.Jump;
+                        if(climber.Action!=Act.Climb) continue;
+                        if(climber.Y>host.Bounds.Bottom+8*scale) return 1;
+                        caught=true;
+                    }
+                    ok&=trip && jumped && caught && climber.StandingOn==a;
+                    Console.WriteLine("Real window side: jumped {0}, grabbed {1}, on top {2}",jumped,caught,climber.OnShelf);
+                }
                 var point=new Point(host.Client.Left+host.Client.Width/2,host.Client.Top+24);
                 var p=new Pet(area,scale,137,2);
                 p.Grab();

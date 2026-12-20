@@ -171,6 +171,7 @@ namespace LittleCoal
                     if(platform.Window!=window.Id) continue;
                     Rectangle r=platform.Offset;
                     r.Offset(bounds.Location);
+                    Rectangle wall=r;
                     r=Rectangle.Intersect(r,Rectangle.Intersect(bounds,area));
                     if(r.Width<30*scale || r.Height<=0) continue;
                     if(r.Top<bounds.Top+108*scale || r.Top<area.Top+108*scale || r.Top>area.Bottom-20*scale) continue;
@@ -193,7 +194,7 @@ namespace LittleCoal
                     }
                     foreach(Rectangle part in pieces)
                         if(part.Width>=30*scale)
-                            ledges.Add(new Ledge(window.Id,bounds,part.Left,part.Right,part.Top,platform.Key));
+                            ledges.Add(new Ledge(window.Id,bounds,part.Left,part.Right,part.Top,platform.Key,wall));
                 }
             }
             return ledges.ToArray();

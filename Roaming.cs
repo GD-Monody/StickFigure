@@ -11,8 +11,7 @@ namespace LittleCoal
         double destinationX,nextVisit,flightGravity;
         bool approaching,returning;
         Ledge climbTop,pendingTrip;
-        IntPtr climbFrameId;
-        Rectangle climbFrame;
+        const double GripOffset=20,GripHeight=88;
         double climbEdgeX,climbLandX,climbFromY,climbToY,pendingX;
         public double climbUpTime,climbMantleTime;
         int climbSide;
@@ -27,7 +26,7 @@ namespace LittleCoal
         public bool CanVisit { get { return !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickWindow().Valid; } }
         public bool CanClimb { get { return Member>=0 && !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickSurface(true).Valid; } }
         public double ClimbSpeed { get { return 72*Scale; } }
-        public double ClimbStandX { get { return climbEdgeX-climbSide*12*Scale; } }
+        public double ClimbStandX { get { return climbEdgeX-climbSide*GripOffset*Scale; } }
         public double GroundDistance {
             get {
                 Ledge floor=FirstBelow(Y,X);
@@ -54,7 +53,6 @@ namespace LittleCoal
             climbPending=false;
             climbWalk=tripWalk=tripDropShelf=false;
             climbTop=new Ledge();
-            climbFrameId=IntPtr.Zero;
         }
 
         void Leave()
@@ -92,9 +90,13 @@ namespace LittleCoal
                 Balance=Limit(Balance+(before-X)/Scale*.10,-1,1);
                 if(Action==Act.Walk && !Follow) target=ClampWalk(target+X-before);
             }
-            if(Action==Act.Climb)
+            if(Action==Act.Climb || climbPending)
             {
-                if(!UpdateClimbFrame()) { Drop(); return; }
+                if(!UpdateClimbFrame())
+                {
+                    if(Air || Action==Act.Climb) Drop();
+                    else { CancelTrip(); VX=VY=0; Change(Act.Idle,1); }
+                }
                 return;
             }
             if(!destination.Valid) return;
@@ -122,65 +124,72 @@ namespace LittleCoal
             }
         }
 
-        // Keep the wall, its landing point and the target attached while a window moves or
-        // another window slides in front of it. Returning false drops the climber.
-        bool UpdateClimbFrame()
+        // A visible piece of the top edge isn't necessarily a real corner.
+        // The entire route to the lip must run along an exposed physical side.
+        bool ReachableEdge(Ledge s,int facing,out double edge,out double land)
         {
-            if(support.Valid && InWindow)
+            Rectangle wall=s.Wall;
+            edge=facing>0?wall.Left:wall.Right;
+            land=edge+facing*(InsetFor(s)+2*Scale);
+            double stand=edge-facing*GripOffset*Scale;
+            if(wall.Height<102*Scale || s.Top!=wall.Top ||
+               (facing>0?s.Left!=wall.Left:s.Right!=wall.Right) ||
+               !s.Contains(land,0) || stand<Left || stand>Right ||
+               land<Left || land>Right) return false;
+            if(s.Control && (!InWindow || support.Id!=s.Id ||
+                Math.Abs(ClampWalk(stand)-stand)>.01)) return false;
+            foreach(WindowFrame w in frames)
             {
-                if(!destination.Valid || !destination.Control) return false;
-                double oldLeft=destination.Left;
-                Ledge u=TrackInside(destination,ref destinationX);
-                if(!u.Valid) return false;
-                double dy=u.Top-climbTop.Top, dx=u.Left-oldLeft;
-                destination=u;
-                climbTop=u;
-                climbEdgeX=climbSide>0 ? u.Left-2*Scale : u.Right+2*Scale;
-                double raw=climbSide>0 ? u.Left+InsetFor(u)+2*Scale : u.Right-InsetFor(u)-2*Scale;
-                climbLandX=Limit(raw,ClampWalk(-1000000),ClampWalk(1000000));
-                climbFromY+=dy;
-                climbToY=u.Top;
-                X+=dx;
-                Y+=dy;
-                return true;
-            }
-            Ledge top=new Ledge();
-            foreach(Ledge s in surfaces)
-            {
-                if(s.Id!=climbFrameId || s.Inside || s.Control) continue;
-                double moved=climbLandX+s.Frame.Left-climbFrame.Left;
-                if(s.Left<=moved && moved<=s.Right) { top=s; break; }
-            }
-            if(!top.Valid)
-            {
-                foreach(Ledge s in surfaces)
-                {
-                    if(s.Id!=climbFrameId || s.Inside || s.Control) continue;
-                    if(climbLandX>=s.Left-2*Scale && climbLandX<=s.Right+2*Scale) { top=s; break; }
-                }
-            }
-            if(!top.Valid) return false;
-            double shiftX=top.Frame.Left-climbFrame.Left, shiftY=top.Frame.Top-climbFrame.Top;
-            if(shiftX!=0 || shiftY!=0)
-            {
-                climbFrame=top.Frame;
-                climbEdgeX+=shiftX;
-                climbLandX+=shiftX;
-                climbFromY+=shiftY;
-                X+=shiftX;
-                Y+=shiftY;
-            }
-            climbTop=top;
-            climbToY=top.Top;
-            if(destination.Valid)
-            {
-                Ledge u;
-                if(destination.Inside || destination.Control) u=TrackInside(destination,ref destinationX);
-                else u=Track(destination,ref destinationX);
-                if(u.Valid) destination=u;
-                else if(destination.Inside || destination.Control) return false;
+                if(w.Id==s.Id) break;
+                var cover=w.Bounds;
+                if(cover.Bottom>wall.Top && cover.Top<wall.Bottom &&
+                   cover.Left<Math.Max(stand,edge)+2*Scale &&
+                   cover.Right>Math.Min(stand,edge)-2*Scale) return false;
             }
             return true;
+        }
+
+        bool UpdateClimbFrame()
+        {
+            Ledge top=new Ledge();
+            double x=0,land=0;
+            foreach(Ledge s in surfaces)
+            {
+                if(s.Id!=climbTop.Id || s.Control!=climbTop.Control || s.Key!=climbTop.Key) continue;
+                if(ReachableEdge(s,climbSide,out x,out land)) { top=s; break; }
+            }
+            if(!top.Valid) return false;
+            double dy=top.Top-climbToY;
+            if(destination.Inside && !destination.Control)
+            {
+                destination=TrackInside(destination,ref destinationX);
+                if(!destination.Valid) return false;
+            }
+            else
+            {
+                destinationX=Limit(destinationX+top.Wall.Left-climbTop.Wall.Left,
+                    top.Left+InsetFor(top),top.Right-InsetFor(top));
+                destination=top;
+            }
+            climbTop=top;
+            climbEdgeX=x;
+            climbLandX=land;
+            climbToY=top.Top;
+            if(approaching)
+            {
+                target=ClimbStandX;
+                return true;
+            }
+            if(Action==Act.Climb)
+            {
+                climbFromY+=dy;
+                Y+=dy;
+                if(Y>top.Wall.Bottom+10*Scale || Y>Area.Bottom) return false;
+                PositionClimber();
+                return true;
+            }
+            // Don't drag a jumping character through the air after a moving target.
+            return Math.Abs(X-ClimbStandX)<=3*Scale;
         }
 
         double ClampWalk(double x)
@@ -290,99 +299,50 @@ namespace LittleCoal
         {
             climbPending=true;
             climbTop=top;
-            climbFrameId=top.Id;
-            climbFrame=top.Frame;
             climbSide=side;
             climbEdgeX=edgeX;
             climbLandX=landX;
             climbToY=top.Top;
-        }
-
-        // Walk to the foot of the wall (if needed) and climb the exposed edge of the window.
-        bool TryClimbWindow(IntPtr windowId)
-        {
-            if(InWindow || OnShelf || support.Control) return false;
-            double reachMin=ClampWalk(-1000000), reachMax=ClampWalk(1000000);
-            Rectangle wf=new Rectangle();
-            bool haveFrame=false;
-            foreach(WindowFrame f in frames)
-                if(f.Id==windowId) { wf=f.Bounds; haveFrame=true; break; }
-            bool found=false;
-            Ledge planLand=new Ledge();
-            double planWall=0, planLandX=0;
-            int planSide=0;
-            double planDist=double.MaxValue, planWidth=0;
-            foreach(Ledge land in surfaces)
-            {
-                if(land.Id!=windowId || land.Inside || land.Control) continue;
-                Rectangle bounds=haveFrame ? wf : land.Frame;
-                if(bounds.Width<=0) continue;
-                for(int pass=0;pass<2;pass++)
-                {
-                    int side=pass==0 ? -1 : 1;
-                    if(side<0 && land.Left>bounds.Left+4*Scale) continue;
-                    if(side>0 && land.Right<bounds.Right-4*Scale) continue;
-                    double wallX=side<0 ? bounds.Left-2*Scale : bounds.Right+2*Scale;
-                    int facing=side<0 ? 1 : -1;
-                    double standX=wallX-facing*12*Scale;
-                    if(standX<reachMin-2*Scale || standX>reachMax+2*Scale) continue;
-                    double inset=Math.Max(22*Scale,InsetFor(land));
-                    if(land.Right-land.Left<inset*2) inset=(land.Right-land.Left)*.5;
-                    double landX=side<0 ? land.Left+inset : land.Right-inset;
-                    double dist=Math.Abs(standX-X);
-                    double width=land.Right-land.Left;
-                    if(!found || dist<planDist-2*Scale || (Math.Abs(dist-planDist)<=2*Scale && width>planWidth))
-                    {
-                        found=true;
-                        planLand=land;
-                        planWall=wallX;
-                        planLandX=landX;
-                        planSide=facing;
-                        planDist=dist;
-                        planWidth=width;
-                    }
-                }
-            }
-            if(!found) return false;
-            StartClimbPlan(planLand,planSide,planWall,planLandX);
-            double stand=planWall-planSide*12*Scale;
-            if(Math.Abs(stand-X)>3*Scale)
+            if(Math.Abs(ClimbStandX-X)>3*Scale)
             {
                 approaching=true;
-                Face(stand>X?1:-1);
-                WalkTo(Limit(stand,reachMin,reachMax),30);
+                WalkTo(ClimbStandX,30);
             }
             else PrepareTrip();
+        }
+
+        bool TryClimbWindow(IntPtr windowId)
+        {
+            if(InWindow || OnShelf) return false;
+            Ledge best=new Ledge();
+            double distance=double.MaxValue, edge=0, land=0;
+            int side=0;
+            foreach(Ledge s in surfaces)
+            {
+                if(s.Id!=windowId || s.Inside || s.Control) continue;
+                for(int facing=1;facing>=-1;facing-=2)
+                {
+                    double x,l;
+                    if(!ReachableEdge(s,facing,out x,out l)) continue;
+                    double d=Math.Abs(x-facing*GripOffset*Scale-X);
+                    if(d>=distance) continue;
+                    best=s; edge=x; land=l; side=facing; distance=d;
+                }
+            }
+            if(!best.Valid) return false;
+            StartClimbPlan(best,side,edge,land);
             return true;
         }
 
-        // Climb the side edge of a control that sits inside the current window.
         bool TryClimbControl()
         {
-            Ledge c=destination;
-            if(!c.Control) return false;
-            double reachMin=ClampWalk(-1000000), reachMax=ClampWalk(1000000);
-            double inset=InsetFor(c);
-            int first=X<=(c.Left+c.Right)*.5 ? -1 : 1;
+            int first=X<=(destination.Left+destination.Right)*.5 ? 1 : -1;
             for(int pass=0;pass<2;pass++)
             {
-                int side=pass==0 ? first : -first;
-                double wallX=side<0 ? c.Left-2*Scale : c.Right+2*Scale;
-                int facing=side<0 ? 1 : -1;
-                double standX=wallX-facing*12*Scale;
-                if(standX<reachMin-2*Scale || standX>reachMax+2*Scale) continue;
-                double landX=side<0 ? c.Left+inset+2*Scale : c.Right-inset-2*Scale;
-                landX=Limit(landX,reachMin,reachMax);
-                if(!c.Contains(landX,0)) continue;
-                StartClimbPlan(c,facing,wallX,landX);
-                climbFrameId=IntPtr.Zero;
-                if(Math.Abs(standX-X)>3*Scale)
-                {
-                    approaching=true;
-                    Face(standX>X?1:-1);
-                    WalkTo(Limit(standX,reachMin,reachMax),30);
-                }
-                else PrepareTrip();
+                int facing=pass==0?first:-first;
+                double x,l;
+                if(!ReachableEdge(destination,facing,out x,out l)) continue;
+                StartClimbPlan(destination,facing,x,l);
                 return true;
             }
             return false;
@@ -427,9 +387,8 @@ namespace LittleCoal
                 if(destination.Control && destination.Id==floor.Id)
                 {
                     double gap=floor.Top-destination.Top;
-                    if(gap>50*Scale && TryClimbControl()) return;
-                    if(gap<=72*Scale) { StartJump(); return; }
-                    CancelTrip(); VX=VY=0; Change(Act.Idle,1);
+                    if(gap>=GripHeight*Scale && TryClimbControl()) return;
+                    StartJump();
                     return;
                 }
                 ExitWindowThenRetry();
@@ -441,7 +400,7 @@ namespace LittleCoal
             {
                 if(OnShelf || support.Control) { ExitWindowThenRetry(); return; }
                 if(TryClimbWindow(land.Id)) return;
-                if(top-landTop>72*Scale) { CancelTrip(); VX=VY=0; Change(Act.Idle,1); return; }
+                // No exposed side: jump directly to the visible landing spot.
             }
             StartJump();
         }
@@ -459,21 +418,49 @@ namespace LittleCoal
         {
             approaching=false;
             VX=VY=0;
-            if(climbPending && climbTop.Valid)
+            if(!climbPending) { StartJump(); return; }
+            if(!climbTop.Valid || Math.Abs(X-ClimbStandX)>3*Scale || Y-climbToY<GripHeight*Scale)
             {
                 climbPending=false;
-                X=ClimbStandX;
-                Face(climbSide);
-                climbFromY=Y;
-                climbToY=climbTop.Top;
-                double gap=Math.Max(0,climbFromY-climbToY);
-                climbUpTime=Math.Max(.25,gap/ClimbSpeed);
-                climbMantleTime=Math.Max(.22,Math.Abs(climbLandX-climbEdgeX)/(150*Scale))+.12;
-                if(!InWindow) Leave();
-                Change(Act.Climb,climbUpTime+climbMantleTime);
+                StartJump();
                 return;
             }
-            StartJump();
+            X=ClimbStandX;
+            Face(climbSide);
+            if(Y>climbTop.Wall.Bottom+8*Scale)
+            {
+                jumpKind=Act.Jump;
+                Change(Act.Windup,.2);
+                return;
+            }
+            BeginGrip();
+        }
+
+        void JumpToGrip()
+        {
+            double height=Math.Max(0,Y-climbTop.Wall.Bottom);
+            SpinDuration=Math.Max(.12,Math.Sqrt(2*height/(1480*Scale)));
+            flightGravity=2*height/(SpinDuration*SpinDuration);
+            VY=-flightGravity*SpinDuration;
+            VX=0;
+            Change(Act.Jump,SpinDuration);
+        }
+
+        void BeginGrip()
+        {
+            if(!climbTop.Valid || Math.Abs(X-ClimbStandX)>3*Scale ||
+               Y>climbTop.Wall.Bottom+8*Scale || Y<climbToY+GripHeight*Scale)
+            {
+                Drop();
+                return;
+            }
+            X=ClimbStandX;
+            climbPending=false;
+            VX=VY=flightGravity=0;
+            climbFromY=Y;
+            climbUpTime=Math.Max(.12,(Y-climbToY-GripHeight*Scale)/ClimbSpeed);
+            climbMantleTime=.78;
+            Change(Act.Climb,climbUpTime+climbMantleTime);
         }
 
         void StepOffShelf()
@@ -510,33 +497,35 @@ namespace LittleCoal
             Change(Act.Idle,1.7);
         }
 
+        public double Mantle { get { return Limit((Age-climbUpTime)/Math.Max(.01,climbMantleTime),0,1); } }
+        public double GripX { get { return (climbEdgeX-X)*Facing/Scale; } }
+        public double LipY { get { return (climbToY-Y)/Scale; } }
+        public double ClimbTravel { get { return Math.Max(0,(climbFromY-Y)/Scale); } }
+        public bool ReachingWall { get { return climbPending && Action==Act.Jump; } }
+
+        void PositionClimber()
+        {
+            double t=Limit(Age/climbUpTime,0,1);
+            double rise=t*t*(3-2*t);
+            double m=Mantle;
+            double over=Limit((m-.32)/.62,0,1);
+            over=over*over*(3-2*over);
+            X=ClimbStandX+(climbLandX-ClimbStandX)*over;
+            Y=climbFromY+(climbToY+GripHeight*Scale-climbFromY)*rise
+              -GripHeight*Scale*m*m*(3-2*m);
+        }
+
         void ClimbStep()
         {
-            if(!climbTop.Valid || (climbFrameId==IntPtr.Zero && !(support.Valid && InWindow))) { Drop(); return; }
-            double up=Math.Max(.01,climbUpTime);
-            if(Age<up)
-            {
-                double t=Limit(Age/up,0,1);
-                double e=t<.5 ? 2*t*t : 1-2*(1-t)*(1-t);
-                Y=climbFromY+(climbToY-climbFromY)*e;
-                X=ClimbStandX;
-                return;
-            }
-            double m=Limit((Age-up)/Math.Max(.01,climbMantleTime),0,1);
-            if(m<1)
-            {
-                double e=m*m*(3-2*m);
-                X=ClimbStandX+(climbLandX-ClimbStandX)*e;
-                Y=climbToY-6.5*Scale*Math.Sin(Math.PI*e);
-                return;
-            }
+            if(!climbTop.Valid) { Drop(); return; }
+            PositionClimber();
+            if(Mantle<1) return;
             X=climbLandX;
             Y=climbToY;
             VX=VY=0;
             support=climbTop;
             Balance=0;
             Impact=.16; Dust=.16;
-            climbFrameId=IntPtr.Zero;
             if(destination.Valid && SameSurface(support,destination))
             {
                 double inset=InsetFor(support);

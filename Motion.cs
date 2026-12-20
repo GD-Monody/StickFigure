@@ -151,6 +151,7 @@ namespace LittleCoal
         public void Command(Act action)
         {
             if (Action == Act.Held) return;
+            if (Action == Act.Climb) Drop();
             StopActivity();
             Rest = action == Act.Sleep;
             if (Air)
@@ -208,6 +209,7 @@ namespace LittleCoal
 
         void Launch()
         {
+            if(climbPending) { JumpToGrip(); return; }
             if(destination.Valid) Aim();
             else
             {
@@ -229,7 +231,7 @@ namespace LittleCoal
 
         public void Stroll(double pace,bool tiptoe=false)
         {
-            if(Air || Action==Act.Held) return;
+            if(Air || Action==Act.Held || Action==Act.Climb) return;
             StopActivity();
             CancelTrip();
             Follow=Rest=Stay=false;
@@ -335,6 +337,14 @@ namespace LittleCoal
 
         void Fly(double dt)
         {
+            if(climbPending)
+            {
+                double step=Math.Min(dt,Math.Max(0,SpinDuration-Age+dt));
+                Y+=(VY+flightGravity*step*.5)*step;
+                VY+=flightGravity*step;
+                if(Age>=SpinDuration) BeginGrip();
+                return;
+            }
             double old = Y;
             X += VX * dt;
             if (X < Left || X > Right)

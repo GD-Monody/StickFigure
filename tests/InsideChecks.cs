@@ -99,20 +99,21 @@ namespace LittleCoal
             p.Home();
             Map(p,a);
             Check(p.EnterWindow(),"enter from taskbar");
-            bool climbed=false,airborne=false,sawClimb=true;
+            bool climbed=false,jumpedBeforeGrip=false;
             double prev=p.Y,climbStep=0;
             for(int i=0;i<4000 && !p.InWindow;i++)
             {
                 Advance(p,1,a);
+                if(!climbed && p.Action==Act.Jump) jumpedBeforeGrip=true;
                 if(p.Action==Act.Climb)
                 {
+                    if(p.Y>a.Bounds.Bottom+8*p.Scale) throw new Exception("grabbed an absent side");
                     climbed=true;
-                    if(p.Air) airborne=true;
                     climbStep=Math.Max(climbStep,Math.Abs(p.Y-prev));
                 }
                 prev=p.Y;
             }
-            Check(climbed && sawClimb && !airborne,"climb the window edge instead of jumping");
+            Check(climbed && jumpedBeforeGrip,"jump across the gap before climbing into the window");
             Check(climbStep>0 && climbStep<3.0*Math.Max(1,p.Scale),"climb moves steadily");
             Check(p.InWindow && p.StandingOn==a.Id && Math.Abs(p.Y-614)<1,"climb ends on the window floor");
             p.Home();

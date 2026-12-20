@@ -163,6 +163,32 @@ namespace LittleCoal
                     Check(false,"ui auto bounds stay inside the screen");
             }
             Check(climbed,"ui: exploring pet climbs controls on its own");
+
+            // From inside the host, a floating button has no wall underneath it.
+            foreach(int height in new[]{32,185})
+            {
+                var actor=new Pet(area,1,99,2);
+                actor.Explore=false;
+                var ui=new[]{Box(tall,320,330,180,height,"target")};
+                var hosts=new[]{tall};
+                Map(actor,hosts,ui);
+                actor.Grab(); actor.X=220; actor.Y=750;
+                actor.ReleaseInside(new Point(220,700));
+                actor.Stay=true;
+                Advance(actor,80,hosts,ui);
+                Check(actor.ClimbUi(),"ui: request a floating control "+height);
+                bool jumped=false,attached=false;
+                for(int i=0;i<900 && !actor.OnControl;i++)
+                {
+                    Advance(actor,1,hosts,ui);
+                    jumped|=actor.Action==Act.Jump;
+                    if(actor.Action!=Act.Climb) continue;
+                    if(!jumped || actor.Y>330+height+8) throw new Exception("grasped below control");
+                    attached=true;
+                }
+                Check(jumped && attached==(height==185) && actor.OnControl && actor.Y==330,
+                    "ui: respect actual control height "+height);
+            }
         }
     }
 }
