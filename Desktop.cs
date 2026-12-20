@@ -330,7 +330,7 @@ namespace LittleCoal
                         "窗口建造（先站到窗口底边）":"窗口建造（空间不足或已有工人）";
                     leisure.Enabled=pet.Area==pet.Room.Area;
                     build.Enabled=leisure.Enabled && pet.Room.Free(true)!=null;
-                    build.Text=!MinecraftArt.Ready?"未找到本机 MC 材质":build.Enabled?"去建造":"暂无空闲建筑位置";
+                    build.Text=!MinecraftArt.Ready?"未找到本机 MC 材质":build.Enabled?"去建造":pet.Room.LowWindowOverDesk()?"窗口离底部太近，猫不下腰，暂不建造":"暂无空闲建筑位置";
                 };
                 var actions=new ToolStripMenuItem("更多动作");
                 actions.DropDownItems.Add("悠闲散步",null,delegate {pet.Stroll(.69);});

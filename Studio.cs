@@ -327,9 +327,20 @@ namespace LittleCoal
             Revision++;
         }
 
+        public bool LowWindowOverDesk()
+        {
+            foreach(WindowFrame w in Frames)
+            {
+                if(w.Bounds.Right<=Area.Left || w.Bounds.Left>=Area.Right) continue;
+                if((Area.Bottom-w.Bounds.Bottom)/Scale<Pet.CrouchTop) return true;
+            }
+            return false;
+        }
+
         public Plot Free(bool manual,bool mill=false)
         {
             if(!MinecraftArt.Ready) return null;
+            if(LowWindowOverDesk()) return null;
             Plot best=null;
             foreach(Plot plot in Plots)
                 if(!plot.Hidden && plot.Worker==null && (manual || Time>=plot.Cooldown) &&
@@ -364,6 +375,7 @@ namespace LittleCoal
         public bool HeadingHome;
         public bool Busy { get { return Site!=null || HeadingHome; } }
         public double Duck, DuckTarget;
+        public const double StandTop=98, CrouchTop=67;
         public bool BehindWindow;
         public bool BehindStay;
         public bool BehindExit;
@@ -479,7 +491,8 @@ namespace LittleCoal
             bool involved=onDesk && (DesktopBuilder || BehindStay);
             if(involved)
             {
-                const double stand=98, crouch=67, band=34;
+                double stand=StandTop, crouch=CrouchTop;
+                const double band=34;
                 double enterNeed=0;
                 foreach(WindowFrame w in Room.Frames)
                 {
@@ -506,7 +519,15 @@ namespace LittleCoal
                         toward=(X<=w.Bounds.Left && Facing>0) || (X>=w.Bounds.Right && Facing<0);
                     if(toward && need>want) want=need;
                 }
-                if(under)
+                if(enterNeed>1.0001 || want>1.0001)
+                {
+                    // The gap below this window is smaller than the crouched head
+                    // height. The pet cannot duck under it, so it stands in front
+                    // and lets StudioStep drop the job instead of crouching forever.
+                    BehindWindow=false; BehindStay=false; BehindExit=false;
+                    want=0;
+                }
+                else if(under)
                 {
                     if(BehindExit)
                     {
@@ -541,10 +562,21 @@ namespace LittleCoal
             Duck+=(DuckTarget-Duck)*(1-Math.Exp(-13*dt));
         }
 
+        bool LowWindowHere()
+        {
+            foreach(WindowFrame w in Room.Frames)
+            {
+                if(X<=w.Bounds.Left || X>=w.Bounds.Right || w.Bounds.Bottom>=Y) continue;
+                if((Y-w.Bounds.Bottom)/Scale<CrouchTop) return true;
+            }
+            return false;
+        }
+
         bool StudioStep()
         {
             if(Room==null) return false;
             if(Room.Area!=Area || !Room.Visible) { StopActivity(); return false; }
+            if(DesktopBuilder && LowWindowHere()) { StopActivity(); return true; }
             if(BehindStay && !Busy && Action==Act.Wave && Age>=duration) BehindExit=true;
             if(HeadingHome && !Room.Sofa) { StopActivity(); return true; }
             if(Site!=null && Site.InWindow && (!InWindow || OnControl || Site.Host!=support.Id || Site.Hidden))

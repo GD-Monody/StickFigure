@@ -314,7 +314,7 @@ namespace LittleCoal
         public static void Run()
         {
             CheckRoll(); CheckPlans(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
-            CheckWindowDuck(); CheckWindowIdle(); CheckWindowStart(); CheckWindowFinish();
+            CheckWindowDuck(); CheckWindowIdle(); CheckWindowStart(); CheckWindowFinish(); CheckWindowLow();
         }
 
         static void CheckWindowDuck()
@@ -520,6 +520,52 @@ namespace LittleCoal
             }
             Advance(p,120);
             Require(p.Duck<.05,"duck releases after stepping back to the front");
+        }
+
+        static void CheckWindowLow()
+        {
+            var screen=new Rectangle(0,0,1200,800);
+            var room=new Studio(screen,1,42);
+            room.Auto=false;
+            var p=Actor(screen,140,2,1);
+            p.Room=room;
+            Require(p.VisitStudio(false,true),"builder is assigned before the low window appears");
+            int spot=(int)Math.Round(p.WorkX-46*p.Scale);
+            // Only 60px remain between the window's lower edge and the taskbar,
+            // less than the 67-unit height of the crouched head. The pet cannot
+            // duck under it, so it must drop the desk job instead of crouching.
+            var low=new WindowFrame(new IntPtr(95),
+                new Rectangle(spot-110,screen.Top,380,screen.Bottom-60-screen.Top),true);
+            room.SyncWindows(new[]{low});
+            double peakDuck=0;
+            bool worked=false, reached=false;
+            for(int i=0;i<900;i++)
+            {
+                Advance(p,1);
+                peakDuck=Math.Max(peakDuck,p.Duck);
+                if(p.Action==Act.Work) worked=true;
+                if(p.BehindWindow) reached=true;
+            }
+            Require(!worked && !reached,"a window too low to duck under never lets the builder start working");
+            Require(peakDuck<.05,"builder does not dip into a crouch that could never pass under the low window");
+            Require(p.Site==null && !p.Busy,"low window cancels the desk job and forgets the site");
+            Require(!p.BehindWindow && !p.BehindStay && !p.BehindExit,"builder stays on the front layer after the low window stops the job");
+            Require(p.Action!=Act.Work,"builder stops working after the cancelled job");
+            Require(!p.VisitStudio(false,true),"no new desk job is handed out while the low window blocks ducking");
+            Require(!p.Busy,"failed attempt leaves no worker attached");
+            var raised=new WindowFrame(new IntPtr(95),
+                new Rectangle(spot-110,screen.Top,380,screen.Bottom-78-screen.Top),true);
+            room.SyncWindows(new[]{raised});
+            Require(p.VisitStudio(false,true),"desk building resumes once the window's lower edge leaves enough room to duck");
+            int guard=0;
+            while(p.Action!=Act.Work && guard++<4000) Advance(p,1);
+            Require(p.Action==Act.Work && p.BehindWindow,"builder works behind the raised window");
+            room.SyncWindows(new[]{low});
+            Advance(p,120);
+            Require(!p.Busy && p.Site==null,"lowering the window under a working builder abandons the job");
+            Require(!p.BehindWindow && p.Duck<.05,"builder stands up in front when the working gap becomes too low");
+            Advance(p,200);
+            Require(!p.Busy && p.Action!=Act.Work,"cancelled work does not restart under the low window");
         }
 
         public static void Preview(string encoder)
