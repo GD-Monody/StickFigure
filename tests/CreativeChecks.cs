@@ -83,6 +83,43 @@ namespace LittleCoal
             p.Command(Act.Roll); Advance(p,141);
             Require(p.Facing==-1 && p.X<p.Right-100,"turn to roll away from screen edge");
         }
+        static void CheckSofaFall()
+        {
+            var screen=new Rectangle(0,0,1600,980);
+            var room=new Studio(screen,1,34);
+            var low=new WindowFrame(new IntPtr(1),new Rectangle(300,705,750,120),true);
+            var high=new WindowFrame(new IntPtr(2),new Rectangle(400,390,510,150),true);
+            var edges=WindowMap.Visible(new[]{low,high},screen,1);
+            room.MoveSofa(450,200);
+            room.StepSofa(.1,edges);
+            Require(room.CouchY>200 && room.CouchY<260,"sofa accelerates from release without snapping");
+            room.StepSofa(.8,edges);
+            Require(room.CouchY==390,"sofa stops on nearest ledge even across a long frame");
+            high.Bounds.Offset(60,-40);
+            room.StepSofa(.02,WindowMap.Visible(new[]{low,high},screen,1));
+            Require(room.Couch==510 && room.CouchY==350,"sofa follows a moving window");
+            var cover=new WindowFrame(new IntPtr(3),new Rectangle(570,160,150,260),true);
+            room.StepSofa(.7,WindowMap.Visible(new[]{cover,high,low},screen,1));
+            Require(room.CouchY==705,"covered support releases sofa onto next visible ledge");
+            room.StepSofa(.6,new Ledge[0]);
+            Require(room.CouchY==screen.Bottom,"closing last support drops sofa to work area bottom");
+            room.MoveSofa(450,400);
+            room.StepSofa(.9,edges);
+            Require(room.CouchY==705,"release below window top never pulls sofa upwards");
+            room.MoveSofa(850,240);
+            room.StepSofa(1,WindowMap.Visible(new[]{high},screen,1));
+            Require(room.CouchY==screen.Bottom,"a small corner cannot hold up the sofa");
+            room.MoveSofa(450,200);
+            room.StepSofa(.2,edges);
+            room.MoveSofa(500,200);
+            room.StepSofa(.02,edges);
+            Require(room.CouchY==200,"re-grabbing resets fall velocity");
+            var large=new Studio(new Rectangle(-160,30,1800,1200),1.5,14);
+            large.MoveSofa(245,245);
+            large.StepSofa(.7,WindowMap.Visible(new[]{high,low},large.Area,large.Scale));
+            Require(large.CouchY==705,"scaled sofa needs scaled support on an offset screen");
+        }
+
         static void CheckRoom()
         {
             Rectangle screen=new Rectangle(0,0,1650,980);
@@ -196,7 +233,7 @@ namespace LittleCoal
 
         public static void Run()
         {
-            CheckRoll(); CheckPlans(); CheckRoom(); CheckDesktopMask();
+            CheckRoll(); CheckPlans(); CheckSofaFall(); CheckRoom(); CheckDesktopMask();
         }
 
         public static void Preview(string encoder)

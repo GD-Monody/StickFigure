@@ -104,7 +104,7 @@ namespace LittleCoal
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly NotifyIcon tray = new NotifyIcon();
         readonly ContextMenuStrip menu = new ContextMenuStrip();
-        readonly Pet pet;
+        internal readonly Pet pet;
         readonly Desktop[] friends;
         readonly bool leader;
         readonly bool group;
@@ -444,6 +444,13 @@ namespace LittleCoal
             pet.Area=Screen.FromPoint(anchor).WorkingArea;
             var ledges=WindowMap.Capture(pet.Area,pet.Scale,force);
             pet.SetLedges(ledges,group?WindowMap.Snapshot:null);
+        }
+
+        internal void SyncSeat()
+        {
+            if(pet.Action!=Act.Lounge || !pet.HeadingHome) return;
+            pet.AlignSeat();
+            layer.Paint(Handle,pet);
         }
 
         void Tick(object sender,EventArgs args)

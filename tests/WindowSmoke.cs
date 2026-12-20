@@ -59,6 +59,12 @@ namespace LittleCoal
                 var host=Array.Find(frames,f=>f.Id==a);
                 if(phase==0)
                 {
+                    var sofaRoom=new Studio(area,scale,23);
+                    sofaRoom.MoveSofa(host.Bounds.Left+(host.Bounds.Width-320*scale)/2,area.Top+115*scale);
+                    sofaRoom.StepSofa(2,WindowMap.Visible(frames,area,scale));
+                    bool landed=sofaRoom.CouchY==host.Bounds.Top;
+                    Console.WriteLine("Sofa landed on measured window: "+landed);
+                    ok&=landed;
                     var climber=new Pet(area,scale,54,2);
                     climber.Explore=false;
                     climber.X=host.Bounds.Left-20*scale;
@@ -120,25 +126,55 @@ namespace LittleCoal
             Application.EnableVisualStyles();
             int x=area.Left+area.Width/6, y=area.Top+area.Height/2,w=area.Width/3;
             int height=area.Height/3;
-            var studio=new Studio(area,1,123);
-            studio.MoveSofa(x,area.Top+180);
-            using(var seat=new SofaWindow(studio))
+            double dpi;
+            using(Graphics g=Graphics.FromHwnd(IntPtr.Zero)) dpi=g.DpiX/96;
+            var studio=new Studio(area,dpi,123);
+            studio.MoveSofa(x,area.Top+180*dpi);
+            var team=new Desktop[1];
+            using(var rider=new Desktop(0,team,studio))
+            using(var seat=new SofaWindow(studio,team))
             using(var a=new Stage(new Rectangle(x,y,w,height),"A"))
             using(var b=new Stage(new Rectangle(x+w+50,y-90,w/2,height),"B"))
             using(var timer=new Timer())
             {
                 int phase=0;
+                team[0]=rider;
                 bool ok=true;
                 timer.Interval=440;
                 timer.Tick+=delegate {
                     timer.Stop();
-                    bool hit=WindowFromPoint(new Point(studio.Couch+100,studio.CouchY-46))==seat.Handle;
+                    bool hit=WindowFromPoint(new Point(studio.Couch+(int)(170*dpi),studio.CouchY-(int)(46*dpi)))==seat.Handle;
                     bool corner=WindowFromPoint(studio.SofaRect.Location)==seat.Handle;
                     Console.WriteLine("Seat phase {0}: upholstery {1}, corner {2}",phase,hit,corner);
                     ok&=hit==(phase!=2) && !corner;
                     ok&=Inspect(a,b,phase);
-                    if(phase==0) { b.Left=x+w/4; studio.MoveSofa(x+w,area.Top+240); }
-                    else if(phase==1) { b.Hide(); studio.Sofa=false; }
+                    if(phase==0)
+                    {
+                        b.Left=x+w/4;
+                        var actor=rider.pet;
+                        actor.Area=area;
+                        actor.X=actor.SeatX;
+                        actor.VisitStudio(true,true);
+                        for(int i=0;i<100;i++) actor.Step(.01,Point.Empty);
+                        rider.Show();
+                        seat.BringToFront();
+                        seat.BeginDrag(new Point(studio.Couch+80,studio.CouchY-50));
+                        seat.DragTo(new Point(x+w+80,area.Top+240));
+                        var head=new Point(studio.Couch+(int)(107*dpi),studio.CouchY-(int)(71*dpi));
+                        bool front=actor.Action==Act.Lounge && actor.Y==studio.CouchY &&
+                            actor.X==actor.SeatX && WindowFromPoint(head)==rider.Handle;
+                        Console.WriteLine("Seated pet above sofa during drag: "+front);
+                        ok&=front;
+                        seat.EndDrag();
+                    }
+                    else if(phase==1)
+                    {
+                        var head=new Point(studio.Couch+(int)(107*dpi),studio.CouchY-(int)(71*dpi));
+                        bool follows=rider.pet.Y==studio.CouchY && WindowFromPoint(head)==rider.Handle;
+                        Console.WriteLine("Seated pet above sofa after release: "+follows);
+                        ok&=follows;
+                        b.Hide(); studio.Sofa=false;
+                    }
                     else { a.Close(); return; }
                     phase++;
                     timer.Start();

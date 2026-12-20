@@ -30,7 +30,7 @@ namespace LittleCoal
                     using(var screen=System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) dpi=screen.DpiX/96.0;
                     var room=new Studio(Screen.PrimaryScreen.WorkingArea,dpi,Environment.TickCount);
                     using(var scene=new Backdrop(room))
-                    using(var sofa=new SofaWindow(room))
+                    using(var sofa=new SofaWindow(room,team))
                     {
                         scene.Show();
                         sofa.Show();

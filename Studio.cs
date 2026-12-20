@@ -419,6 +419,13 @@ namespace LittleCoal
             return true;
         }
 
+        internal void AlignSeat()
+        {
+            X=Limit(SeatX,Left,Right);
+            double t=Limit(Age/.58,0,1);
+            Y=Area.Bottom+(Room.CouchY-Area.Bottom)*t*(2-t);
+        }
+
         bool StudioStep()
         {
             if(Room==null) return false;
@@ -443,9 +450,7 @@ namespace LittleCoal
             if(Action==Act.Walk) return false;
             if(Action==Act.Lounge)
             {
-                X=Limit(SeatX,Left,Right);
-                double t=Limit(Age/.58,0,1);
-                Y=Area.Bottom+(Room.CouchY-Area.Bottom)*t*(2-t);
+                AlignSeat();
                 if(Age>=duration) StopActivity();
                 return true;
             }

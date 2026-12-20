@@ -84,6 +84,18 @@ namespace LittleCoal
                 Render(g,room,team);
                 sample.Save("tests/sofa.png",ImageFormat.Png);
             }
+            room.MoveSofa(580,145);
+            var empty=new Ledge[0];
+            for(int i=0;i<80;i++)
+            {
+                room.StepSofa(1.0/120,empty);
+                Step(room,team,1);
+                if(!Array.TrueForAll(team,p=>p.Action==Act.Lounge && p.X==p.SeatX && p.Y==room.CouchY))
+                    throw new Exception("seat drift during fall");
+            }
+            Verify(room.CouchY==room.Area.Bottom,"all five riders stay in their seats throughout a fall");
+            room.ResetSofa();
+            Step(room,team,1);
             Verify(team[3].VisitStudio(false,true),"start another project");
             Step(room,team,160);
             team[3].Grab();
