@@ -41,17 +41,28 @@ namespace LittleCoal
             g.Restore(state);
         }
 
-        public static void Draw(Graphics g,Studio room,bool includeSeat=true)
+        public static void Seat(Graphics g,Studio room,WindowFrame[] frames)
         {
-            if(!room.Visible) return;
-            if(includeSeat && room.Sofa)
+            if(!room.Visible || !room.Sofa) return;
+            var saved=g.Save();
+            // The sofa is part of the desktop scene, so an application window in
+            // front of it hides the upholstery just like it hides the buildings.
+            if(room.DesktopBehind && frames!=null)
+                foreach(WindowFrame w in frames)
+                    if(w.Bounds.IntersectsWith(room.SofaRect)) g.ExcludeClip(w.Bounds);
+            if(!g.IsVisibleClipEmpty)
             {
-                var saved=g.Save();
                 g.TranslateTransform((float)room.Couch,room.CouchY);
                 g.ScaleTransform((float)room.Scale,(float)room.Scale);
                 Drawing.Couch(g);
-                g.Restore(saved);
             }
+            g.Restore(saved);
+        }
+
+        public static void Draw(Graphics g,Studio room,bool includeSeat=true)
+        {
+            if(!room.Visible) return;
+            if(includeSeat) Seat(g,room,room.Frames);
             // Desktop plots share one mask, including the flying blocks and
             // placement effects. Restore it before painting window-owned plots.
             var desktop=g.Save();

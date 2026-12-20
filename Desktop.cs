@@ -59,13 +59,20 @@ namespace LittleCoal
             graphics.Restore(saved);
             Present(hwnd,pos);
         }
-        public void PaintSeat(IntPtr hwnd,Studio room)
+        internal void PaintSeatOffscreen(Studio room,WindowFrame[] frames)
         {
+            graphics.ResetClip();
             graphics.Clear(Color.Transparent);
-            graphics.TranslateTransform(0,height);
-            graphics.ScaleTransform((float)room.Scale,(float)room.Scale);
-            Drawing.Couch(graphics);
-            graphics.ResetTransform();
+            var saved=graphics.Save();
+            // Decor.Seat expects screen coordinates; slide them onto the seat bitmap.
+            graphics.TranslateTransform(-room.SofaRect.Left,-room.SofaRect.Top);
+            Decor.Seat(graphics,room,frames);
+            graphics.Restore(saved);
+        }
+        internal Bitmap Pixels { get { return bitmap; } }
+        public void PaintSeat(IntPtr hwnd,Studio room,WindowFrame[] frames=null)
+        {
+            PaintSeatOffscreen(room,frames);
             Present(hwnd,room.SofaRect.Location);
         }
         public void PaintScene(IntPtr hwnd,Studio room)
