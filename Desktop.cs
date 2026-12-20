@@ -58,12 +58,21 @@ namespace LittleCoal
             graphics.Restore(saved);
             Present(hwnd,pos);
         }
+        public void PaintSeat(IntPtr hwnd,Studio room)
+        {
+            graphics.Clear(Color.Transparent);
+            graphics.TranslateTransform(0,height);
+            graphics.ScaleTransform((float)room.Scale,(float)room.Scale);
+            Drawing.Couch(graphics);
+            graphics.ResetTransform();
+            Present(hwnd,room.SofaRect.Location);
+        }
         public void PaintScene(IntPtr hwnd,Studio room)
         {
             Point pos=new Point(room.Area.Left,room.Area.Bottom-height);
             graphics.Clear(Color.Transparent);
             graphics.TranslateTransform(-pos.X,-pos.Y);
-            Decor.Draw(graphics,room);
+            Decor.Draw(graphics,room,false);
             graphics.ResetTransform();
             Present(hwnd,pos);
         }
@@ -242,11 +251,12 @@ namespace LittleCoal
             }) as ToolStripMenuItem;
             groupMenu.Opening+=delegate { travel.Checked=Array.TrueForAll(friends,d=>d.pet.Explore); };
             Studio room=pet.Room;
-            var sofa=(ToolStripMenuItem)groupMenu.Items.Add("左下角沙发",null,delegate {
+            var sofa=(ToolStripMenuItem)groupMenu.Items.Add("显示沙发",null,delegate {
                 room.Sofa=!room.Sofa;
                 room.Revision++;
                 if(!room.Sofa) foreach(Desktop d in friends) if(d.pet.HeadingHome) d.pet.StopActivity();
             });
+            groupMenu.Items.Add("沙发放回左下角",null,delegate {room.ResetSofa();});
             groupMenu.Items.Add("全员回沙发",null,delegate {
                 room.Sofa=true;
                 room.Revision++;
@@ -262,7 +272,7 @@ namespace LittleCoal
                 if(!room.Auto) foreach(Desktop d in friends) if(d.pet.Site!=null) d.pet.StopActivity();
             });
             groupMenu.Opening+=delegate { sofa.Checked=room.Sofa;auto.Checked=room.Auto; };
-            groupMenu.Items.Add("清空桌面方块",null,delegate {room.Clear();});
+            groupMenu.Items.Add("清空桌面和窗口方块",null,delegate {room.Clear();});
             groupMenu.Items.Add(new ToolStripSeparator());
             groupMenu.Items.Add("退出五色",null,delegate { friends[2].Close(); });
             tray.ContextMenuStrip=groupMenu;
@@ -295,7 +305,20 @@ namespace LittleCoal
             {
                 var leisure=Item("去沙发休息",delegate { pet.Room.Sofa=true; pet.Room.Revision++;pet.VisitStudio(true,true); });
                 var build=Item("去建造",delegate { pet.VisitStudio(false,true); });
+                var mill=Item("建造风车",delegate {
+                    RefreshLedges(true);
+                    pet.VisitStudio(false,true,pet.InWindow && !pet.OnControl,true);
+                });
+                var indoor=Item("在窗口里建造",delegate {
+                    RefreshLedges(true);
+                    pet.VisitStudio(false,true,true);
+                });
                 menu.Opening+=delegate {
+                    indoor.Enabled=pet.CanBuildInside;
+                    mill.Enabled=pet.CanBuildMill;
+                    mill.Text=pet.InWindow && !pet.OnControl?"在这个窗口里建造风车":"建造风车";
+                    indoor.Text=indoor.Enabled?"在这个窗口里建造":!pet.InWindow || pet.OnControl?
+                        "窗口建造（先站到窗口底边）":"窗口建造（空间不足或已有工人）";
                     leisure.Enabled=pet.Area==pet.Room.Area;
                     build.Enabled=leisure.Enabled && pet.Room.Free(true)!=null;
                     build.Text=!MinecraftArt.Ready?"未找到本机 MC 材质":build.Enabled?"去建造":"暂无空闲建筑位置";

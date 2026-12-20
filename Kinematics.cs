@@ -443,7 +443,7 @@ namespace LittleCoal
                 relaxed=1-guard;
                 gesture=guard*.4;
             }
-            else if(act==Act.Cartwheel || act==Act.Roll)
+            else if(act==Act.Cartwheel)
             {
                 double open=Beat(u,0,.16,.82,1);
                 hip=new V(0,-46);
@@ -455,19 +455,6 @@ namespace LittleCoal
                 rf=Mix(rf,new V(15,-3),open);
                 relaxed=1-open;
                 gesture=.6*open;
-                if(act==Act.Roll)
-                {
-                    double tuck=Beat(u,.05,.3,.68,.95);
-                    hip.Y+=10*tuck;
-                    back.Y+=8*tuck;
-                    neck.Y+=3*tuck;
-                    lf=Mix(lf,hip+new V(-9,12),tuck);
-                    rf=Mix(rf,hip+new V(9,11),tuck);
-                    lh=Mix(lh,new V(-14,20),tuck);
-                    rh=Mix(rh,new V(14,21),tuck);
-                    relaxed=1-tuck;
-                    gesture=0;
-                }
             }
             else if(act==Act.Held)
             {
@@ -567,6 +554,7 @@ namespace LittleCoal
                 LeftFoot=lf,RightFoot=rf,LeftKnee=Joint(hip,lf,23,1),RightKnee=Joint(hip,rf,23,1)
             };
             if(p.ReachingWall) result=BlendPose(result,WallPose(p,true),Ease((u-.56)/.44));
+            if(act==Act.Roll) result=ForwardRoll(p);
             if(act==Act.Handstand)
             {
                 // Plant both hands and swing the legs up, balancing on the arms.

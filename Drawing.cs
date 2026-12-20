@@ -101,16 +101,13 @@ namespace LittleCoal
                     g.RotateTransform((float)(360*Ease((pet.Progress-.045)/.88)));
                     g.TranslateTransform(0,51);
                 }
-                else if(act==Act.Cartwheel || act==Act.Roll)
+                else if(act==Act.Cartwheel)
                 {
                     double u=pet.Progress;
-                    bool roll=act==Act.Roll;
-                    double pivot=roll?-46:-52;
-                    double lift=(roll?8:15)*Math.Sin(Math.PI*Ease((u-(roll?.05:.08))/(roll?.9:.84)));
-                    g.TranslateTransform(0,(float)-lift);
-                    g.TranslateTransform(0,(float)pivot);
-                    g.RotateTransform((float)(360*Ease((u-(roll?.05:.06))/(roll?.9:.86))));
-                    g.TranslateTransform(0,(float)-pivot);
+                    double lift=15*Math.Sin(Math.PI*Ease((u-.08)/.84));
+                    g.TranslateTransform(0,(float)-lift-52);
+                    g.RotateTransform((float)(360*Ease((u-.06)/.86)));
+                    g.TranslateTransform(0,52);
                 }
                 else if (!pet.Air && act!=Act.Held && act!=Act.Climb)
                     Oval(g,Color.FromArgb(43,15,20,35),new V(0,-1.7),25+sit*5,2.8);

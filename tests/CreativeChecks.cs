@@ -1,0 +1,213 @@
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Collections.Generic;
+
+namespace LittleCoal
+{
+    static class CreativeChecks
+    {
+        static readonly Point far=new Point(8000,5000);
+        static void Require(bool ok,string label)
+        {
+            if(!ok) { Console.Error.WriteLine("FAIL "+label); throw new Exception(label); }
+            Console.WriteLine("OK  "+label);
+        }
+        static void Advance(Pet p,int n)
+        {
+            for(int i=0;i<n;i++)
+            {
+                if(p.Room!=null) p.Room.Time+=.01;
+                p.Step(.01,far);
+            }
+        }
+        static Pet Actor(Rectangle bounds,double x,int member,double scale)
+        {
+            var p=new Pet(bounds,scale,19,member);
+            p.Explore=false; p.Command(Act.Idle); p.BlendTime=0; p.X=x; p.Facing=1;
+            return p;
+        }
+        static void CheckPlans()
+        {
+            var rng=new Random(55);
+            var plot=new Plot();
+            for(int seed=0;seed<16;seed++)
+                for(int i=0;i<Plot.StyleCount;i++)
+                {
+                    plot.Design(rng,i);
+                    int layer=-1,row=-1,mask=0;
+                    var used=new HashSet<int>();
+                    while(plot.Plan.Count>0)
+                    {
+                        var part=plot.Plan.Peek();
+                        if(part.Tile==Block.Air)
+                        {
+                            var last=plot.Built[plot.Built.Count-1];
+                            if(last.Layer!=part.Layer || last.Col!=part.Col || last.Row!=part.Row)
+                                throw new Exception("dismantle order");
+                        }
+                        else
+                        {
+                            if(part.Layer<layer || (part.Layer==layer && part.Row<row))
+                                throw new Exception("construction order "+i);
+                            if(part.Row<0 || part.Row>(i==Plot.MillStyle?23:9) || part.Col<0 || part.Col>(i==Plot.MillStyle?19:8) ||
+                               !used.Add((part.Layer+1)*1000+part.Row*20+part.Col))
+                                throw new Exception("duplicate or out of bounds "+i);
+                            mask|=1<<(part.Layer+1);
+                            layer=part.Layer; row=part.Row;
+                        }
+                        plot.Commit();
+                    }
+                    if(mask!=7) throw new Exception("missing layer "+i);
+                }
+            Require(Plot.StyleCount==14,"14 structures, 16 seeds, back-to-front courses and reverse dismantling");
+        }
+        static void CheckRoll()
+        {
+            var rect=new Rectangle(0,0,900,500);
+            var p=Actor(rect,140,2,1);
+            p.Command(Act.Roll);
+            bool shoulder=false;
+            double drift=0, worst=0;
+            for(int i=0;i<138;i++)
+            {
+                Advance(p,1);
+                var pose=Drawing.Sample(p);
+                if(p.Progress>=.245 && p.Progress<=.39)
+                    drift=Math.Max(drift,Math.Abs(p.X+pose.LeftHand.X-171));
+                if(pose.Chest.Y>-7 && pose.Hip.Y<-25) shoulder=true;
+                worst=Math.Max(worst,pose.Head.Y+17);
+            }
+            Require(Math.Abs(p.X-250)<.1 && drift<.01 && shoulder && worst<.01,"ground roll travels, plants palms, clears head and transfers to shoulders");
+            p.X=p.Right-2; p.Facing=1;
+            p.Command(Act.Roll); Advance(p,141);
+            Require(p.Facing==-1 && p.X<p.Right-100,"turn to roll away from screen edge");
+        }
+        static void CheckRoom()
+        {
+            Rectangle screen=new Rectangle(0,0,1650,980);
+            var positions=new HashSet<double>();
+            for(int i=0;i<24;i++)
+            {
+                var studio=new Studio(screen,1,i);
+                foreach(var site in studio.Plots)
+                {
+                    studio.Place(site);
+                    site.Design(studio.Rng,i%Plot.StyleCount);
+                    if(studio.SofaRect.IntersectsWith(site.Footprint) || !screen.Contains(site.Footprint) ||
+                        studio.Plots.Exists(s=>s!=site && s.Occupied && s.Footprint.IntersectsWith(site.Footprint)))
+                        throw new Exception("plot placement "+i);
+                }
+                positions.Add(studio.Plots[0].Start);
+            }
+            Require(positions.Count>12,"varied non-overlapping desktop plots");
+            var room=new Studio(screen,1,90);
+            room.Auto=false;
+            var p=Actor(screen,240,2,1);
+            p.Room=room;
+            p.VisitStudio(true,true); Advance(p,450);
+            room.MoveSofa(607,425); Advance(p,2);
+            Require(p.Action==Act.Lounge && p.X==651 && p.Y==425,"seated occupant follows dragged couch");
+            room.Sofa=false; Advance(p,2);
+            Require(p.Air && !p.HeadingHome,"removing couch releases occupant");
+            Advance(p,105);
+            Require(p.Y==screen.Bottom,"occupant returns to floor");
+            room.MoveSofa(-50,-70);
+            Require(screen.Contains(room.SofaRect),"drag clamps furniture on screen");
+            room.ResetSofa();
+            Require(room.Sofa && room.Couch==12 && room.CouchY==980,"restore sofa location");
+            var host=new WindowFrame(new IntPtr(99),new Rectangle(270,225,610,395),true);
+            var scene=new[]{host};
+            room.SyncWindows(scene);
+            p.Grab(); p.X=480; p.Y=500;
+            p.SetLedges(WindowMap.Visible(scene,screen,1),scene);
+            p.ReleaseInside(new Point(480,476)); p.Stay=true;
+            Advance(p,110);
+            Require(p.CanBuildInside && p.CanBuildMill && p.VisitStudio(false,true,true,true),"assign indoor windmill");
+            var siteA=p.Site;
+            Require(siteA.IsMill && siteA.Cell*24<=siteA.Client.Height,"windmill uses a finer grid");
+            Advance(p,900);
+            Require(siteA.Built.Count>0 && p.InWindow && p.Site==siteA,"build on host floor");
+            double before=siteA.Start;
+            host.Bounds.Offset(130,-65); host.Client=host.Bounds;
+            scene=new[]{host};
+            room.SyncWindows(scene); p.SetLedges(WindowMap.Visible(scene,screen,1),scene);
+            Require(siteA.Start==before+130 && p.Y==siteA.Floor && siteA.Client.Contains(siteA.Footprint),"construction moves with host");
+            for(int i=0;i<360 && p.Site!=null;i++) Advance(p,100);
+            Require(siteA.Completed==1 && !p.Busy,"complete window building");
+            host.Client=host.Bounds=new Rectangle(330,196,390,193);
+            room.SyncWindows(new[]{host});
+            Require(siteA.Size<26 && siteA.Client.Contains(siteA.Footprint),"rescale building on window resize");
+            using(var image=new Bitmap(screen.Width,screen.Height))
+            using(var g=Graphics.FromImage(image))
+            {
+                var cell=siteA.Built.Find(piece=>piece.Layer==Plot.Front && piece.Tile==Block.LitLamp);
+                int x=siteA.GridX+cell.Col*siteA.Cell+siteA.Cell/2;
+                int y=siteA.Floor-cell.Row*siteA.Cell-siteA.Cell/2;
+                Decor.Draw(g,room);
+                Require(image.GetPixel(x,y).A>0,"window block visible");
+                var cover=new WindowFrame(new IntPtr(33),new Rectangle(x-8,y-8,64,70),true);
+                room.SyncWindows(new[]{cover,host});
+                g.Clear(Color.Transparent);
+                Decor.Draw(g,room);
+                Require(image.GetPixel(x,y).A==0,"foreground covers window construction");
+            }
+            room.SyncWindows(new WindowFrame[0]);
+            Require(room.Windows.Count==0,"discard closed window plot");
+        }
+
+        public static void Run()
+        {
+            CheckRoll(); CheckPlans(); CheckRoom();
+        }
+
+        public static void Preview(string encoder)
+        {
+            var bounds=new Rectangle(0,0,624,242);
+            var p=Actor(bounds,157,2,1.95);
+            MotionChecks.Encode(encoder,"roll.gif",624,266,76,delegate(Graphics g,int frame){
+                if(frame==8) p.Command(Act.Roll);
+                for(int i=0;i<4;i++) p.Step(1.0/120,far);
+                g.Clear(Color.FromArgb(20,31,53));
+                using(var ground=new SolidBrush(Color.FromArgb(42,63,91)))
+                    g.FillRectangle(ground,0,242,624,24);
+                for(int i=0;i<624;i+=39) g.DrawLine(Pens.SlateGray,i,242,i,247);
+                Drawing.Draw(g,p,(float)p.X,(float)p.Y,(float)p.Scale);
+            });
+            using(var sample=new Bitmap(500,600))
+            using(var canvas=Graphics.FromImage(sample))
+            {
+                canvas.Clear(Color.FromArgb(15,65,123));
+                var room=new Studio(new Rectangle(0,0,1150,620),1,42);
+                room.Sofa=false;
+                var site=room.Plots[0];
+                site.Size=58; site.Start=-11; site.Floor=588;
+                site.Design(room.Rng,Plot.MillStyle);
+                int total=site.Plan.Count;
+                MotionChecks.Encode(encoder,"mill-build.gif",500,600,total+52,delegate(Graphics g,int frame) {
+                    g.Clear(Color.FromArgb(15,65,123));
+                    if(frame>=5 && site.Plan.Count>0) site.Commit();
+                    Decor.Draw(g,room);
+                });
+                Decor.Draw(canvas,room);
+                sample.Save("windmill.png",ImageFormat.Png);
+            }
+            using(var sheet=new Bitmap(1120,466))
+            using(var g=Graphics.FromImage(sheet))
+            {
+                g.Clear(Color.FromArgb(20,31,53));
+                for(int i=0;i<14;i++)
+                {
+                    var room=new Studio(new Rectangle(0,0,850,410),.5,i);
+                    room.Sofa=false;
+                    var plot=room.Plots[0];
+                    plot.Size=16; plot.Start=8+(i%7)*160; plot.Floor=i<7?207:439;
+                    plot.Design(room.Rng,i);
+                    while(plot.Plan.Count>0) plot.Commit();
+                    Decor.Draw(g,room);
+                }
+                sheet.Save("structures.png",ImageFormat.Png);
+            }
+        }
+    }
+}

@@ -41,91 +41,86 @@ namespace LittleCoal
             g.Restore(state);
         }
 
-        public static void Draw(Graphics g,Studio room)
+        public static void Draw(Graphics g,Studio room,bool includeSeat=true)
         {
             if(!room.Visible) return;
-            if(room.Sofa)
+            if(includeSeat && room.Sofa)
             {
                 var saved=g.Save();
-                g.TranslateTransform((float)room.Couch,room.Area.Bottom);
+                g.TranslateTransform((float)room.Couch,room.CouchY);
                 g.ScaleTransform((float)room.Scale,(float)room.Scale);
                 Drawing.Couch(g);
                 g.Restore(saved);
             }
-            int size=room.Unit;
-            foreach(Plot site in room.Plots)
+            foreach(Plot site in room.AllPlots)
             {
-                var built=site.Built;
-                if(built.Count>0)
+                if(site.Hidden || !site.Occupied) continue;
+                var state=g.Save();
+                if(site.InWindow)
                 {
-                    int minRow=int.MaxValue,maxRow=int.MinValue,minCol=int.MaxValue,maxCol=int.MinValue;
-                    int minLayer=int.MaxValue,maxLayer=int.MinValue;
-                    foreach(Piece b in built)
+                    g.SetClip(site.Client,CombineMode.Intersect);
+                    foreach(WindowFrame w in room.Frames)
                     {
-                        if(b.Row<minRow) minRow=b.Row;
-                        if(b.Row>maxRow) maxRow=b.Row;
-                        if(b.Col<minCol) minCol=b.Col;
-                        if(b.Col>maxCol) maxCol=b.Col;
-                        if(b.Layer<minLayer) minLayer=b.Layer;
-                        if(b.Layer>maxLayer) maxLayer=b.Layer;
-                    }
-                    // Every layer shares the same 2D grid; the farthest layer is painted first
-                    // and a nearer block simply covers it. Depth is read from the lighting:
-                    // near layer full brightness, then two darker background steps, with lamp glow.
-                    for(int layer=minLayer;layer<=maxLayer;layer++)
-                        for(int row=minRow;row<=maxRow;row++)
-                            for(int col=minCol;col<=maxCol;col++)
-                            {
-                                Piece found=default(Piece);
-                                bool has=false;
-                                foreach(Piece b in built) if(b.Col==col && b.Row==row && b.Layer==layer) { found=b; has=true; break; }
-                                if(!has) continue;
-                                int behind=Math.Max(0,site.Anchor-layer);
-                                double bright=behind==0?1.0:behind==1?.80:.62;
-                                if(found.Tile==Block.Lamp) bright=Math.Max(bright,.96-behind*.05);
-                                else
-                                {
-                                    double glow=0;
-                                    foreach(Piece lp in built)
-                                    {
-                                        if(lp.Tile!=Block.Lamp) continue;
-                                        double dx=lp.Col-col, dy=lp.Row-row;
-                                        double dist=Math.Sqrt(dx*dx+dy*dy);
-                                        if(dist<4.5) glow=Math.Max(glow,1-dist/4.5);
-                                    }
-                                    bright=Math.Min(1.18,bright+glow*.5);
-                                }
-                                int bx=(int)site.Start+col*size, by=room.Area.Bottom-(row+1)*size;
-                                Lit(g,found.Tile,bx,by,size,bright);
-                            }
-                }
-                Pet p=site.Worker;
-                if(p==null || p.Action!=Act.Work || site.Plan.Count==0) continue;
-                Piece item=site.Plan.Peek();
-                double f=Pet.Limit((p.Progress-.35)/.48,0,1);
-                double endX=p.WorkX,endY=p.Y+p.WorkY;
-                if(site.Dismantle)
-                {
-                    using(var crack=new Pen(Color.FromArgb(170,33,20,15),2f))
-                    {
-                        if(f>.05) g.DrawLines(crack,new PointF[]{new V(endX-size*.4,endY-size*.4),new V(endX+2,endY-4),new V(endX-3,endY+3),new V(endX+6,endY+size*.43)});
-                        if(f>.42) g.DrawLine(crack,new V(endX+1,endY-2),new V(endX+size*.47,endY-7));
+                        if(w.Id==site.Host) break;
+                        if(w.Bounds.IntersectsWith(site.Client)) g.ExcludeClip(w.Bounds);
                     }
                 }
-                else if(p.Progress>=.35)
+                DrawSite(g,room,site);
+                g.Restore(state);
+            }
+        }
+
+        static void DrawSite(Graphics g,Studio room,Plot site)
+        {
+            int size=site.Cell;
+            var lights=site.Built.FindAll(tile=>tile.Tile==Block.Lamp || tile.Tile==Block.LitLamp);
+            // Commit order already matches the painter's order. Each tile is drawn once.
+            foreach(Piece tile in site.Built)
+            {
+                int behind=Math.Max(0,site.Anchor-tile.Layer);
+                double bright=behind==0?1.0:behind==1?.80:.62;
+                if(tile.Tile==Block.Lamp || tile.Tile==Block.LitLamp) bright=Math.Max(bright,.96-behind*.05);
+                else
                 {
-                    double x=(p.X+30*p.Scale)*(1-f)+endX*f;
-                    double y=(p.Y-64*p.Scale)*(1-f)+endY*f-28*room.Scale*Math.Sin(Math.PI*f);
-                    int w=(int)Math.Round(size*(.45+f*.55));
-                    Lit(g,item.Tile,(int)Math.Round(x-w*.5),(int)Math.Round(y-w*.5),w,1.0);
+                    double glow=0;
+                    foreach(Piece lp in lights)
+                    {
+                        double dx=lp.Col-tile.Col, dy=lp.Row-tile.Row;
+                        double dist=Math.Sqrt(dx*dx+dy*dy);
+                        if(dist<4.5) glow=Math.Max(glow,1-dist/4.5);
+                    }
+                    bright=Math.Min(1.18,bright+glow*.5);
                 }
-                if(f>.86)
+                int bx=site.GridX+tile.Col*size, by=site.Floor-(tile.Row+1)*size;
+                if(tile.Detail!='\0') MillArt.Draw(g,tile,bx,by,size,bright);
+                else Lit(g,tile.Tile,bx,by,size,bright);
+            }
+            Pet p=site.Worker;
+            if(p==null || p.Action!=Act.Work || site.Plan.Count==0) return;
+            Piece item=site.Plan.Peek();
+            double f=Pet.Limit((p.Progress-.35)/.48,0,1);
+            double endX=p.WorkX,endY=p.Y+p.WorkY;
+            if(site.Dismantle)
+            {
+                using(var crack=new Pen(Color.FromArgb(170,33,20,15),2f))
                 {
-                    double u=Pet.Limit((p.Progress-.76)*4.2,0,1);
-                    using(var spark=new SolidBrush(site.Dismantle?C(0xc59560):C(0xffdf83)))
-                        for(int i=0;i<7;i++)
-                            g.FillRectangle(spark,(float)(endX+Math.Sin(i*4)*(size*.45+u*16)),(float)(endY+Math.Cos(i*4)*size*.5-u*16+u*u*21),3,3);
+                    if(f>.05) g.DrawLines(crack,new PointF[]{new V(endX-size*.4,endY-size*.4),new V(endX+2,endY-4),new V(endX-3,endY+3),new V(endX+6,endY+size*.43)});
+                    if(f>.42) g.DrawLine(crack,new V(endX+1,endY-2),new V(endX+size*.47,endY-7));
                 }
+            }
+            else if(p.Progress>=.35)
+            {
+                double x=(p.X+30*p.Scale)*(1-f)+endX*f;
+                double y=(p.Y-64*p.Scale)*(1-f)+endY*f-28*room.Scale*Math.Sin(Math.PI*f);
+                int w=(int)Math.Round(size*(.45+f*.55));
+                Lit(g,item.Tile,(int)Math.Round(x-w*.5),(int)Math.Round(y-w*.5),w,1.0);
+            }
+            if(f>.86)
+            {
+                double u=Pet.Limit((p.Progress-.76)*4.2,0,1);
+                using(var spark=new SolidBrush(site.Dismantle?C(0xc59560):C(0xffdf83)))
+                    for(int i=0;i<7;i++)
+                        g.FillRectangle(spark,(float)(endX+Math.Sin(i*4)*(size*.45+u*16)),(float)(endY+Math.Cos(i*4)*size*.5-u*16+u*u*21),3,3);
             }
         }
 
@@ -152,7 +147,7 @@ namespace LittleCoal
         readonly Timer timer=new Timer();
         readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
         Layer layer;
-        int rendered=-1;
+        int rendered=-1,height;
         long nextScreen;
         public Backdrop(Studio shared)
         {
@@ -162,7 +157,7 @@ namespace LittleCoal
             FormBorderStyle=FormBorderStyle.None;
             StartPosition=FormStartPosition.Manual;
             Text="五色 · 沙发与方块";
-            layer=new Layer(room.Area.Width,room.Height);
+            layer=new Layer(room.Area.Width,height=room.Height);
             timer.Interval=40;
             timer.Tick+=delegate { RefreshArt(); };
             Shown+=delegate { RefreshArt(); timer.Start(); };
@@ -182,10 +177,21 @@ namespace LittleCoal
                 {
                     room.Layout(bounds);
                     layer.Dispose();
-                    layer=new Layer(bounds.Width,room.Height);
+                    layer=new Layer(bounds.Width,height=room.Height);
                 }
             }
-            bool animating=room.Plots.Exists(s=>s.Worker!=null && s.Worker.Action==Act.Work);
+            room.SyncWindows(WindowMap.Snapshot);
+            int needed=room.Height;
+            if(needed>height || needed<height-3*room.Unit)
+            {
+                layer.Dispose();
+                height=Math.Min(room.Area.Height,needed+room.Unit);
+                layer=new Layer(room.Area.Width,height);
+                rendered=-1;
+            }
+            bool animating=false;
+            foreach(Plot site in room.AllPlots)
+                if(site.Worker!=null && site.Worker.Action==Act.Work) { animating=true; break; }
             if(rendered==room.Revision && !animating) return;
             rendered=room.Revision;
             layer.PaintScene(Handle,room);

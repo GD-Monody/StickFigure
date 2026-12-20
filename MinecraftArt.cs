@@ -24,7 +24,12 @@ namespace LittleCoal
             {Block.GrassTop,"block/grass_block_top"}, {Block.TimberTop,"block/oak_log_top"},
             {Block.WhiteWool,"block/white_wool"}, {Block.WhiteTerracotta,"block/white_terracotta"},
             {Block.StrippedOak,"block/stripped_oak_log"}, {Block.DarkOak,"block/dark_oak_planks"},
-            {Block.DarkOakLog,"block/dark_oak_log"}, {Block.Birch,"block/birch_planks"}
+            {Block.DarkOakLog,"block/dark_oak_log"}, {Block.Birch,"block/birch_planks"},
+            {Block.Iron,"block/iron_block"}, {Block.StoneBricks,"block/stone_bricks"},
+            {Block.RedWool,"block/red_wool"}, {Block.YellowWool,"block/yellow_wool"},
+            {Block.LitLamp,"block/redstone_lamp_on"}, {Block.Web,"block/cobweb"},
+            {Block.Vines,"block/vine"}, {Block.OakLeaves,"block/oak_leaves"},
+            {Block.Shutter,"block/oak_trapdoor"}, {Block.Jungle,"block/jungle_planks"}
         };
         static readonly Dictionary<Block,Bitmap> cache=new Dictionary<Block,Bitmap>();
         public static readonly string Source;

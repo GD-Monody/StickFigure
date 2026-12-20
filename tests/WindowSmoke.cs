@@ -22,6 +22,9 @@ namespace LittleCoal
 
     static class WindowSmoke
     {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr WindowFromPoint(Point point);
+
         static bool Inspect(Stage a,Stage b,int phase)
         {
             var args=a.Handle+" "+b.Handle+" "+phase;
@@ -84,11 +87,27 @@ namespace LittleCoal
                 bool attached=entered && p.InWindow && p.StandingOn==(phase==1?b:a);
                 Console.WriteLine("Client {0}, landed in visible window: {1}",host.Client,attached);
                 ok&=attached;
+                if(phase==0 && attached && MinecraftArt.Ready)
+                {
+                    var room=new Studio(area,scale,76);
+                    room.SyncWindows(frames);
+                    p.Room=room;
+                    bool assigned=p.VisitStudio(false,true,true);
+                    for(int i=0;i<1600 && p.Site!=null && p.Site.Built.Count==0;i++)
+                        p.Step(.01,Point.Empty);
+                    bool building=assigned && p.Site!=null && p.Site.Built.Count>0 &&
+                        p.Site.Host==a && host.Client.Contains(p.Site.Footprint);
+                    Console.WriteLine("Construction inside measured client: "+building);
+                    ok&=building;
+                }
                 return ok ? 0:1;
             }
             Application.EnableVisualStyles();
             int x=area.Left+area.Width/6, y=area.Top+area.Height/2,w=area.Width/3;
             int height=area.Height/3;
+            var studio=new Studio(area,1,123);
+            studio.MoveSofa(x,area.Top+180);
+            using(var seat=new SofaWindow(studio))
             using(var a=new Stage(new Rectangle(x,y,w,height),"A"))
             using(var b=new Stage(new Rectangle(x+w+50,y-90,w/2,height),"B"))
             using(var timer=new Timer())
@@ -98,14 +117,18 @@ namespace LittleCoal
                 timer.Interval=440;
                 timer.Tick+=delegate {
                     timer.Stop();
+                    bool hit=WindowFromPoint(new Point(studio.Couch+100,studio.CouchY-46))==seat.Handle;
+                    bool corner=WindowFromPoint(studio.SofaRect.Location)==seat.Handle;
+                    Console.WriteLine("Seat phase {0}: upholstery {1}, corner {2}",phase,hit,corner);
+                    ok&=hit==(phase!=2) && !corner;
                     ok&=Inspect(a,b,phase);
-                    if(phase==0) b.Left=x+w/4;
-                    else if(phase==1) b.Hide();
+                    if(phase==0) { b.Left=x+w/4; studio.MoveSofa(x+w,area.Top+240); }
+                    else if(phase==1) { b.Hide(); studio.Sofa=false; }
                     else { a.Close(); return; }
                     phase++;
                     timer.Start();
                 };
-                a.Shown+=delegate { b.Show(); timer.Start(); };
+                a.Shown+=delegate { b.Show(); seat.Show(); timer.Start(); };
                 Application.Run(a);
                 return ok?0:1;
             }

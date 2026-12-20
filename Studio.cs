@@ -6,16 +6,18 @@ namespace LittleCoal
 {
     enum Block { Air, Dirt, Grass, Stone, Timber, Plank, Glass, Roof, Brick, Leaf, Lamp, Door, DoorTop, Gem,
         Pick, Book, NetherWart, Bench, Furnace, Shelf, Apple, GrassTop, TimberTop,
-        WhiteWool, WhiteTerracotta, StrippedOak, DarkOak, DarkOakLog, Birch }
+        WhiteWool, WhiteTerracotta, StrippedOak, DarkOak, DarkOakLog, Birch,
+        Iron, StoneBricks, RedWool, YellowWool, LitLamp, Web, Vines, OakLeaves, Shutter, Jungle }
     struct Piece
     {
         public int Col,Row,Layer;
         public Block Tile;
-        public Piece(int c,int r,Block b) { Col=c; Row=r; Layer=0; Tile=b; }
-        public Piece(int c,int r,int layer,Block b) { Col=c; Row=r; Layer=layer; Tile=b; }
+        public char Detail;
+        public Piece(int c,int r,Block b):this(c,r,0,b) {}
+        public Piece(int c,int r,int layer,Block b) { Col=c; Row=r; Layer=layer; Tile=b; Detail='\0'; }
     }
 
-    sealed class Plot
+    sealed partial class Plot
     {
         public const int Back=-1, Mid=0, Front=1;
         public readonly List<Piece> Built=new List<Piece>();
@@ -38,8 +40,6 @@ namespace LittleCoal
         public void Design(Random rng,int kind)
         {
             if(Plan.Count>0) return;
-            for(int i=Built.Count-1;i>=0;i--)
-                Plan.Enqueue(new Piece(Built[i].Col,Built[i].Row,Built[i].Layer,Block.Air));
             Style=kind;
             Pending=0;
             bool mirror=rng.Next(2)==0;
@@ -229,7 +229,7 @@ namespace LittleCoal
                 for(int i=3;i<=5;i++) Add(i,6,Back,Block.Stone);
                 Add(2,7,Mid,Block.DarkOak); Add(6,7,Mid,Block.DarkOak); Add(4,7,Back,Block.DarkOak);
             }
-            else
+            else if(kind==6)
             {
                 // Tent: white wool A-frame with dark-oak posts, lamp posts and a crafting table.
                 Add(1,0,Front,Block.DarkOakLog); Add(7,0,Front,Block.DarkOakLog);
@@ -248,6 +248,21 @@ namespace LittleCoal
                 for(int i=3;i<=5;i++) Add(i,1,Back,Block.WhiteTerracotta);
                 Add(4,2,Back,Block.WhiteTerracotta);
             }
+            else Blueprint(kind,mirror);
+            // Remove the old work in reverse order, then build from back to
+            // front. Each horizontal course reverses the direction of travel.
+            var pending=new List<Piece>(Plan);
+            pending.Sort(delegate(Piece a,Piece b) {
+                int depth=a.Layer.CompareTo(b.Layer);
+                if(depth!=0) return depth;
+                int row=a.Row.CompareTo(b.Row);
+                if(row!=0) return row;
+                return (a.Row%2==0?1:-1)*a.Col.CompareTo(b.Col);
+            });
+            Plan.Clear();
+            for(int i=Built.Count-1;i>=0;i--)
+                Plan.Enqueue(new Piece(Built[i].Col,Built[i].Row,Built[i].Layer,Block.Air));
+            foreach(Piece piece in pending) Plan.Enqueue(piece);
             if(Built.Count==0) Anchor=Pending;
         }
 
@@ -264,18 +279,17 @@ namespace LittleCoal
         }
     }
 
-    sealed class Studio
+    sealed partial class Studio
     {
         public readonly Random Rng;
         public Rectangle Area;
         public double Scale;
-        public bool Sofa=true, Auto=true, Visible=true;
+        public bool Auto=true, Visible=true;
         public readonly List<Plot> Plots=new List<Plot>();
         public int Revision;
         public double Time;
         public int Unit { get { return (int)Math.Round(32*Scale); } }
-        public double Couch { get { return Area.Left+12*Scale; } }
-        public int Height { get { return 10*Unit; } }
+
         public Studio(Rectangle area,double scale,int seed)
         {
             Scale=scale;
@@ -286,34 +300,34 @@ namespace LittleCoal
         public void Layout(Rectangle area)
         {
             Area=area;
-            double left=Area.Left+384*Scale;
-            double width=Area.Right-left-46*Scale;
-            int count=width>=22*Unit ? 2 : width>=9*Unit ? 1 : 0;
+            MoveSofa(couchPlaced?Couch:Area.Left+12*Scale,couchPlaced?CouchY:Area.Bottom);
+            int count=Math.Max(0,Math.Min(5,(int)((Area.Width-350*Scale)/(9*Unit+18*Scale))));
             while(Plots.Count>count)
             {
-                Plot plot=Plots[Plots.Count-1];
-                if(plot.Worker!=null) plot.Worker.StopActivity();
-                Plots.Remove(plot);
+                var last=Plots[Plots.Count-1];
+                if(last.Worker!=null) last.Worker.StopActivity();
+                Plots.Remove(last);
             }
             while(Plots.Count<count) Plots.Add(new Plot());
-            for(int i=0;i<count;i++)
-                Plots[i].Start=Math.Round(left+(i+.5)*width/count-4.5*Unit);
+            foreach(var plot in Plots) { plot.Size=Unit; plot.Floor=Area.Bottom; plot.Start=-100000; }
+            foreach(var plot in Plots) Place(plot);
             Revision++;
         }
 
-        public Plot Free(bool manual)
+        public Plot Free(bool manual,bool fresh=false)
         {
             if(!MinecraftArt.Ready) return null;
             Plot best=null;
             foreach(Plot plot in Plots)
-                if(plot.Worker==null && (manual || Time>=plot.Cooldown) &&
+                if(plot.Worker==null && (!fresh || plot.Plan.Count==0) && (manual || Time>=plot.Cooldown) &&
+                    (plot.Occupied || Place(plot,true)) &&
                     (best==null || plot.Plan.Count>0 || (best.Plan.Count==0 && plot.Completed<best.Completed))) best=plot;
             return best;
         }
 
         public void Clear()
         {
-            foreach(Plot plot in Plots)
+            foreach(Plot plot in AllPlots)
             {
                 if(plot.Worker!=null) plot.Worker.StopActivity();
                 plot.Plan.Clear();
@@ -322,6 +336,7 @@ namespace LittleCoal
                 plot.Cooldown=Time+15;
                 plot.Completed=0;
             }
+            Windows.Clear();
             Revision++;
         }
     }
@@ -338,16 +353,17 @@ namespace LittleCoal
         public double SeatX { get { return Room.Couch+seats[Member]*Room.Scale; } }
         public double WorkX
         {
-            get { return Site.Start+(Site.Plan.Peek().Col+.5)*Room.Unit; }
+            get { return Site.GridX+(Site.Plan.Peek().Col+.5)*Site.Cell; }
         }
         public double WorkY
         {
-            get { return -(Site.Plan.Peek().Row+.5)*Room.Unit; }
+            get { return Site.Floor-Y-(Site.Plan.Peek().Row+.5)*Site.Cell; }
         }
 
         public void StopActivity()
         {
             if(!Busy) return;
+            bool elevated=Action==Act.Lounge && Y<Area.Bottom-1;
             if(Site!=null)
             {
                 Site.Worker=null;
@@ -362,26 +378,42 @@ namespace LittleCoal
                 VX=0;
                 Change(Act.Idle,1.1);
             }
+            if(elevated) Drop();
         }
 
-        public bool VisitStudio(bool couch,bool manual)
+        public bool CanBuildInside {
+            get { return InWindow && !OnControl && Room!=null && Room.Area==Area && !Air &&
+                Action!=Act.Climb && Room.WindowSite(support.Id,support.Frame,true,false)!=null; }
+        }
+        public bool CanBuildMill {
+            get {
+                if(Room==null || Area!=Room.Area || Air || Action==Act.Climb) return false;
+                if(!InWindow || OnControl) return Room.Free(true,true)!=null;
+                var site=Room.WindowSite(support.Id,support.Frame,true,false);
+                return site!=null && site.Plan.Count==0;
+            }
+        }
+        public bool VisitStudio(bool couch,bool manual,bool inside=false,bool mill=false)
         {
             if(Room==null || !Room.Visible || Area!=Room.Area || Action==Act.Held) return false;
             if(couch && !Room.Sofa) return false;
-            Plot plot=couch?null:Room.Free(manual);
+            if(inside && (couch || !CanBuildInside)) return false;
+            if(mill && !CanBuildMill) return false;
+            Plot plot=couch?null:inside?Room.WindowSite(support.Id,support.Frame,manual,true):Room.Free(manual,mill);
             if(!couch && plot==null) return false;
             StopActivity();
-            if(OnShelf || InWindow || Air) BackToFloor();
+            if(!inside && (OnShelf || InWindow || Air || Action==Act.Climb)) BackToFloor();
             else Command(Act.Idle);
             Follow=Stay=Rest=false;
             if(couch) HeadingHome=true;
             else
             {
                 Site=plot;
+                if(!plot.Occupied) Room.Place(plot);
                 Site.Worker=this;
-                int style=Site.Style<0 ? (Room.Plots.IndexOf(Site)==0?0:Room.Rng.Next(1,7))
-                    : (Site.Style+Room.Rng.Next(1,7))%7;
-                Site.Design(Room.Rng,style);
+                int style=Site.Style<0 ? Room.Rng.Next(Plot.StyleCount)
+                    : (Site.Style+Room.Rng.Next(1,Plot.StyleCount))%Plot.StyleCount;
+                Site.Design(Room.Rng,mill?Plot.MillStyle:style);
             }
             firstVisit=false;
             return true;
@@ -391,10 +423,19 @@ namespace LittleCoal
         {
             if(Room==null) return false;
             if(Room.Area!=Area || !Room.Visible) { StopActivity(); return false; }
+            if(HeadingHome && !Room.Sofa) { StopActivity(); return true; }
+            if(Site!=null && Site.InWindow && (!InWindow || OnControl || Site.Host!=support.Id || Site.Hidden))
+            { StopActivity(); return true; }
+            if(InWindow && !Busy && !Stay && !Follow && !Rest && !Travelling &&
+                Action==Act.Idle && Age>.28 && Time>=nextActivity && Room.Auto && CanBuildInside)
+            {
+                nextActivity=Time+12;
+                if(random.NextDouble()<.66) VisitStudio(false,false,true);
+            }
             if(!Busy && !Follow && !Stay && !Rest && Action==Act.Idle && !Travelling &&
                 !OnShelf && !InWindow && Age>.26 && Time>=nextActivity && Time>2.8+Member*.26)
             {
-                bool couch=firstVisit ? Member!=0 && Member!=3 : random.NextDouble()<.52;
+                bool couch=Room.Sofa && (firstVisit ? Member!=0 && Member!=3 : random.NextDouble()<.52);
                 if(!((Room.Auto || couch) && VisitStudio(couch,false)))
                     nextActivity=Time+5+random.NextDouble()*6;
             }
@@ -402,6 +443,9 @@ namespace LittleCoal
             if(Action==Act.Walk) return false;
             if(Action==Act.Lounge)
             {
+                X=Limit(SeatX,Left,Right);
+                double t=Limit(Age/.58,0,1);
+                Y=Area.Bottom+(Room.CouchY-Area.Bottom)*t*(2-t);
                 if(Age>=duration) StopActivity();
                 return true;
             }
@@ -409,6 +453,7 @@ namespace LittleCoal
             {
                 if(Age<duration) return true;
                 Site.Commit();
+                if(Site.Built.Count==0 && Site.Plan.Count>0) Room.Place(Site);
                 Room.Revision++;
                 if(Site.Plan.Count==0)
                 {
@@ -421,14 +466,16 @@ namespace LittleCoal
                 }
             }
             double goal=HeadingHome ? SeatX : WorkX-46*Scale;
-            goal=Limit(goal,Left,Right);
-            if(Math.Abs(X-goal)>2.5*Scale) WalkTo(goal,35);
+            goal=ClampWalk(goal);
+            double reach=HeadingHome || !Site.IsMill ? 2.5 : 19;
+            if(Math.Abs(X-goal)>reach*Scale) WalkTo(goal,35);
             else
             {
-                X=goal;
+                if(HeadingHome || !Site.IsMill) X=goal;
                 VX=0;
                 Face(HeadingHome && (Member==1 || Member==3)?-1:1);
-                Change(HeadingHome?Act.Lounge:Act.Work,HeadingHome?17+random.NextDouble()*8:Site.Dismantle?.68:.83);
+                Change(HeadingHome?Act.Lounge:Act.Work,HeadingHome?17+random.NextDouble()*8:
+                    Site.IsMill?(Site.Dismantle?.26:.36):(Site.Dismantle?.68:.83));
             }
             return true;
         }

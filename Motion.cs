@@ -104,6 +104,12 @@ namespace LittleCoal
 
         void Change(Act action, double seconds)
         {
+            if(action==Act.Roll)
+            {
+                double ahead=(ClampWalk(X+Facing*110*Scale)-X)*Facing;
+                double behind=(X-ClampWalk(X-Facing*110*Scale))*Facing;
+                if(ahead<109*Scale && behind>ahead) Face(-Facing);
+            }
             // Ground contact and takeoff have their own continuous poses.
             if(action==Act.Land || action==Act.Flip || action==Act.Jump || action==Act.Lineup)
                 BlendTime=0;
@@ -201,7 +207,7 @@ namespace LittleCoal
                 case Act.Kick: return 2.0;
                 case Act.March: return 3.4;
                 case Act.Cartwheel: return 1.3;
-                case Act.Roll: return 1.2;
+                case Act.Roll: return 1.38;
                 case Act.Handstand: return 2.8;
                 default: return 1.8;
             }
@@ -319,7 +325,7 @@ namespace LittleCoal
             if (r < .82) { Change(Act.Kick,2.0); return; }
             if (r < .85) { Change(Act.March,3.4); return; }
             if (r < .88) { Change(Act.Cartwheel,1.3); return; }
-            if (r < .90) { Change(Act.Roll,1.2); return; }
+            if (r < .90) { Change(Act.Roll,Duration(Act.Roll)); return; }
             if (r < .92) { Change(Act.Handstand,2.8); return; }
             if (r < .955) { Change(Act.Sit, 4 + random.NextDouble() * 5); return; }
             if (r < .98) { Change(Act.Sleep, 8); return; }
@@ -407,7 +413,12 @@ namespace LittleCoal
                 Drop();
                 return;
             }
-            if (!support.Valid) Y = Area.Bottom;
+            if (!support.Valid && Action!=Act.Lounge) Y = Area.Bottom;
+            if(Action==Act.Roll && !Stay)
+            {
+                double advance=Drawing.RollTravel(Progress)-Drawing.RollTravel((Age-dt)/duration);
+                X=ClampWalk(X+Facing*advance*Scale);
+            }
             if(Action==Act.Windup)
             {
                 if(Age>=duration) Launch();

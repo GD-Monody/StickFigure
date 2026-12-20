@@ -9,7 +9,7 @@ namespace LittleCoal
     {
         static void Verify(bool pass,string label)
         {
-            if(!pass) throw new Exception(label);
+            if(!pass) { Console.Error.WriteLine("FAIL "+label); throw new Exception(label); }
             Console.WriteLine("OK  "+label);
         }
 
@@ -67,11 +67,11 @@ namespace LittleCoal
             Verify(samples>0,"source pixels matched: "+samples);
             Studio room=new Studio(new Rectangle(0,0,1650,460),1,50);
             Pet[] team=Create(room);
-            Verify(room.Plots.Count==2 && room.Plots.TrueForAll(s=>s.Plan.Count==0 && s.Built.Count==0),"empty desktop before creative work");
+            Verify(room.Plots.Count>=3 && room.Plots.TrueForAll(s=>s.Plan.Count==0 && s.Built.Count==0),"empty desktop with extra lots");
             Step(room,team,12*120);
-            Verify(room.Plots.TrueForAll(s=>s.Built.Count>0),"two autonomous builders started");
+            Verify(room.Plots.FindAll(s=>s.Built.Count>0).Count>=2,"two autonomous builders started");
             Verify(team[2].Action==Act.Lounge && team[4].Action==Act.Lounge && team[1].Action==Act.Lounge,"walk to assigned sofa seats");
-            Step(room,team,100*120);
+            for(int sec=0;sec<210 && room.Plots.Exists(s=>s.Completed==0);sec++) Step(room,team,120);
             Verify(room.Plots.TrueForAll(s=>s.Completed>=1),"build completion");
             for(int i=0;i<5;i++) team[i].VisitStudio(true,true);
             Step(room,team,12*120);
@@ -91,19 +91,19 @@ namespace LittleCoal
             team[3].Release(0,0);
             room.Clear();
             Verify(room.Plots.TrueForAll(s=>s.Built.Count==0 && s.Plan.Count==0),"clear scene");
-            for(int i=0;i<7;i++)
+            for(int i=0;i<Plot.StyleCount;i++)
             {
                 Plot site=room.Plots[0];
                 site.Design(room.Rng,i);
                 while(site.Plan.Count>0) site.Commit();
                 Verify(site.Built.Count>0,"rebuild "+i);
-                bool behindLayer=false; int grounded=0;
+                int layers=0,grounded=0;
                 foreach(Piece b in site.Built)
                 {
-                    if(b.Layer!=site.Anchor) behindLayer=true;
-                    if(b.Layer==site.Anchor && b.Row==0) grounded++;
+                    layers|=1<<(b.Layer+1);
+                    if(b.Row==0) grounded++;
                 }
-                Verify(behindLayer && grounded>0,"three depth layers "+i);
+                Verify(layers==7 && grounded>0,"three depth layers "+i);
             }
         }
 

@@ -178,9 +178,10 @@ namespace LittleCoal
             UiChecks.Run();
             ClimbChecks.Run();
             StudioChecks.Run();
+            CreativeChecks.Run();
             if (args.Length>0)
             {
-                try { MotionChecks.Preview(args[0]); WindowChecks.Preview(args[0]); StudioChecks.Preview(args[0]); InsideChecks.Preview(args[0]); ClimbChecks.Preview(args[0]); }
+                try { MotionChecks.Preview(args[0]); WindowChecks.Preview(args[0]); StudioChecks.Preview(args[0]); InsideChecks.Preview(args[0]); ClimbChecks.Preview(args[0]); CreativeChecks.Preview(args[0]); }
                 catch(Exception ex)
                 {
                     Console.Error.WriteLine(ex.GetType().Name+" "+ex.Message+" "+ex.StackTrace);
