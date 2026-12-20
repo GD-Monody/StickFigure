@@ -545,20 +545,6 @@ namespace LittleCoal
                 gesture=launch+spread*(1-tuck);
             }
 
-            if(act==Act.Think && p.Member!=2)
-            {
-                // Solid-headed figures keep their earlier, gentler thinking pose so the neck stays
-                // short; the styled folded-arm trace from the screenshot is for orange's ring head only.
-                double ponder=Beat(a,.08,.5,2.05,2.55), nod=Beat(a,1.45,1.65,1.8,2.0);
-                hip.X-=1.2*ponder;
-                back.X+=.8*ponder;
-                neck.X+=1.8*ponder;
-                neck.Y+=.6*ponder+1.1*nod;
-                lh=Mix(lh,new V(9,16),ponder);
-                rh=Mix(rh,new V(4.6+.55*Sin(a*7),-4.6),ponder);
-                relaxed=1-ponder;
-                gesture=ponder*.5;
-            }
             if(sit>0)
             {
                 hip=Mix(hip,new V(-7,-5.7),sit);
@@ -637,6 +623,26 @@ namespace LittleCoal
                 folded.LeftHand=new V(14.0,-59.6);
                 folded.RightArm=new V(16.7,-61.0);
                 folded.RightHand=folded.Head+new V(.644,.765)*16.07;
+                folded.LeftFoot=new V(-12.2,-4.2);
+                folded.RightFoot=new V(14.6,-2.8);
+                folded.LeftKnee=new V(-6.0,-20.2);
+                folded.RightKnee=new V(10.2,-28.65);
+                result=BlendPose(result,folded,ponder);
+            }
+            if(act==Act.Think && p.Member!=2)
+            {
+                // Same folded-arm structure as the screenshot, compressed to fit under a solid
+                // head: head stays close to the shoulders, the belly forearm meets the other
+                // elbow and the hand comes to rest on the chin instead of hiding behind the head.
+                double ponder=Beat(a,.08,.5,2.05,2.55);
+                Pose folded=new Pose();
+                folded.Hip=new V(1.4,-46.6);
+                folded.Chest=new V(2.8,-71.4);
+                folded.Head=new V(6.4,-83.0);
+                folded.LeftArm=folded.Chest+new V(-1.2,11.6);
+                folded.LeftHand=folded.Chest+new V(10.4,11.8);
+                folded.RightArm=folded.Chest+new V(12.6,10.2);
+                folded.RightHand=folded.Head+new V(.644,.765)*11.0;
                 folded.LeftFoot=new V(-12.2,-4.2);
                 folded.RightFoot=new V(14.6,-2.8);
                 folded.LeftKnee=new V(-6.0,-20.2);

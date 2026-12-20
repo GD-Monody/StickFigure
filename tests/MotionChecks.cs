@@ -163,6 +163,8 @@ namespace LittleCoal
             Advance(solidThinker,60);
             Pose solidThought=Drawing.Sample(solidThinker);
             Check((solidThought.Head-solidThought.Chest).Length<16,"solid figures keep a short neck while thinking");
+            Check((solidThought.LeftHand-solidThought.RightArm).Length<4 && solidThought.LeftArm.Y>solidThought.Chest.Y+8,"solid thinker folds the belly forearm to the other elbow");
+            Check((solidThought.RightHand-solidThought.Head).Length<14,"solid thinker rests the hand at the chin");
             var yawner=Actor(4,300,1);
             yawner.Command(Act.Yawn);
             Advance(yawner,90);

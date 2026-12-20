@@ -134,7 +134,7 @@ namespace LittleCoal
                     Curve(g,pen,hip,knee2,foot2,.28);
                     Curve(g,pen,hip,spine,shoulder,.9);
                     g.DrawLine(pen,shoulder,neck);
-                    if (p.Action==Act.Think && orange)
+                    if (p.Action==Act.Think)
                     {
                         FoldedArm(g,pen,shoulder,elbow1,.2368,.36,.719,.28);
                         FoldedArm(g,pen,elbow1,hand1,.3351,-.0296,.6898,.112);
