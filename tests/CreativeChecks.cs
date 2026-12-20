@@ -120,6 +120,80 @@ namespace LittleCoal
             Require(large.CouchY==705,"scaled sofa needs scaled support on an offset screen");
         }
 
+        static void CheckWindmill()
+        {
+            var screen=new Rectangle(0,0,2560,1528);
+            var room=new Studio(screen,1.5,28);
+            room.Auto=false;
+            var p=Actor(screen,480,2,1.5);
+            p.Room=room;
+            Require(p.CanBuildMill && p.VisitStudio(false,true,false,true),"assign full-size desktop mill");
+            var mill=p.Site;
+            Require(mill.Size==room.Unit && mill.Footprint.Size==new Size(960,1152) &&
+                screen.Contains(mill.Footprint) && !room.SofaRect.IntersectsWith(mill.Footprint),
+                "mill uses 48px blocks at 150 percent DPI and clears sofa");
+            int used=2;
+            foreach(var lot in room.Plots)
+            {
+                if(lot==mill) continue;
+                if(used==room.Plots.Count)
+                {
+                    Require(!room.Place(lot,true),"mill consumes two desktop lots");
+                    break;
+                }
+                if(!room.Place(lot) || lot.Footprint.IntersectsWith(mill.Footprint))
+                    throw new Exception("mill overlap");
+                lot.Design(room.Rng,0);
+                used++;
+            }
+            Require(used==room.Plots.Count,"adjacent builders can use remaining lots");
+            for(int i=0;i<720 && p.Site!=null;i++) Advance(p,100);
+            Require(mill.Completed==1 && !p.Busy && mill.Size==room.Unit,"worker finishes full-size desktop mill");
+            int top=screen.Bottom-room.Height;
+            using(var image=new Bitmap(screen.Width,room.Height))
+            using(var g=Graphics.FromImage(image))
+            {
+                g.TranslateTransform(0,-top);
+                Decor.Draw(g,room,false);
+                int y=mill.Footprint.Top-top+room.Unit/2;
+                Require(y>=0 && image.GetPixel(mill.Start+9*room.Unit+room.Unit/2,y).A>0,
+                    "desktop backdrop includes topmost mill block");
+            }
+            room.Layout(new Rectangle(0,0,2560,1450));
+            Require(room.Area.Contains(mill.Footprint) && room.Plots.TrueForAll(q=>q==mill ||
+                !q.Occupied || !q.Hidden && !q.Footprint.IntersectsWith(mill.Footprint)),
+                "work area change preserves full mill clearance");
+
+            screen=new Rectangle(0,0,1010,900);
+            room=new Studio(screen,1,17);
+            var old=room.Plots[0];
+            old.Design(room.Rng,1);
+            while(old.Plan.Count>0) old.Commit();
+            int original=old.Start;
+            p=Actor(screen,150,2,1);
+            p.Room=room;
+            Require(p.VisitStudio(false,true,false,true) && p.Site==old && old.PendingMillX.HasValue &&
+                old.Start==original && old.Footprint.Width==9*room.Unit && room.Free(true)==null,
+                "demolition keeps old building still and reserves both lots");
+            int reserved=old.PendingMillX.Value;
+            p.StopActivity();
+            Require(p.VisitStudio(false,true) && p.Site==old && old.PendingMillX==reserved,
+                "resuming interrupted demolition retains mill reservation");
+            while(old.Dismantle) old.Commit();
+            Require(old.Start==reserved && old.Footprint.Width==20*room.Unit && !old.PendingMillX.HasValue,
+                "old foundation cleared before mill moves to reserved footprint");
+            while(old.Plan.Count>0) old.Commit();
+            old.Design(room.Rng,1);
+            Require(!room.Place(room.Plots[1],true),"dismantling mill still holds second lot");
+            while(old.Dismantle) old.Commit();
+            Require(room.Place(room.Plots[1],true),"last removed mill block releases second lot");
+            room.Clear();
+            Require(room.Plots.TrueForAll(q=>!q.Occupied && !q.NeedsTwoLots) && room.Height==11*room.Unit,
+                "clear releases mill reservations and restores backdrop height");
+            room.Layout(new Rectangle(0,0,1010,740));
+            Require(room.Free(true,true)==null && room.Free(true)!=null,"short work area rejects clipped mill only");
+        }
+
         static void CheckRoom()
         {
             Rectangle screen=new Rectangle(0,0,1650,980);
@@ -129,8 +203,14 @@ namespace LittleCoal
                 var studio=new Studio(screen,1,i);
                 foreach(var site in studio.Plots)
                 {
-                    studio.Place(site);
-                    site.Design(studio.Rng,i%Plot.StyleCount);
+                    int style=i%Plot.StyleCount;
+                    if(style==Plot.MillStyle && site!=studio.Plots[0]) style=0;
+                    if(!studio.Place(site,false,style==Plot.MillStyle))
+                    {
+                        if(i%Plot.StyleCount==Plot.MillStyle && site==studio.Plots[studio.Plots.Count-1]) break;
+                        throw new Exception("missing plot "+i);
+                    }
+                    site.Design(studio.Rng,style);
                     if(studio.SofaRect.IntersectsWith(site.Footprint) || !screen.Contains(site.Footprint) ||
                         studio.Plots.Exists(s=>s!=site && s.Occupied && s.Footprint.IntersectsWith(site.Footprint)))
                         throw new Exception("plot placement "+i);
@@ -162,7 +242,7 @@ namespace LittleCoal
             Advance(p,110);
             Require(p.CanBuildInside && p.CanBuildMill && p.VisitStudio(false,true,true,true),"assign indoor windmill");
             var siteA=p.Site;
-            Require(siteA.IsMill && siteA.Cell*24<=siteA.Client.Height,"windmill uses a finer grid");
+            Require(siteA.IsMill && siteA.Size==15 && siteA.Client.Contains(siteA.Footprint),"indoor windmill fits the host client");
             Advance(p,900);
             Require(siteA.Built.Count>0 && p.InWindow && p.Site==siteA,"build on host floor");
             double before=siteA.Start;
@@ -179,8 +259,8 @@ namespace LittleCoal
             using(var g=Graphics.FromImage(image))
             {
                 var cell=siteA.Built.Find(piece=>piece.Layer==Plot.Front && piece.Tile==Block.LitLamp);
-                int x=siteA.GridX+cell.Col*siteA.Cell+siteA.Cell/2;
-                int y=siteA.Floor-cell.Row*siteA.Cell-siteA.Cell/2;
+                int x=siteA.Start+cell.Col*siteA.Size+siteA.Size/2;
+                int y=siteA.Floor-cell.Row*siteA.Size-siteA.Size/2;
                 Decor.Draw(g,room);
                 Require(image.GetPixel(x,y).A>0,"window block visible");
                 var cover=new WindowFrame(new IntPtr(33),new Rectangle(x-8,y-8,64,70),true);
@@ -233,7 +313,7 @@ namespace LittleCoal
 
         public static void Run()
         {
-            CheckRoll(); CheckPlans(); CheckSofaFall(); CheckRoom(); CheckDesktopMask();
+            CheckRoll(); CheckPlans(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
         }
 
         public static void Preview(string encoder)
@@ -256,7 +336,7 @@ namespace LittleCoal
                 var room=new Studio(new Rectangle(0,0,1150,620),1,42);
                 room.Sofa=false;
                 var site=room.Plots[0];
-                site.Size=58; site.Start=-11; site.Floor=588;
+                site.Size=24; site.Start=10; site.Floor=588;
                 site.Design(room.Rng,Plot.MillStyle);
                 int total=site.Plan.Count;
                 MotionChecks.Encode(encoder,"mill-build.gif",500,600,total+52,delegate(Graphics g,int frame) {
@@ -267,7 +347,12 @@ namespace LittleCoal
                 Decor.Draw(canvas,room);
                 sample.Save("windmill.png",ImageFormat.Png);
             }
-            using(var sheet=new Bitmap(1120,466))
+            StructureSheet();
+        }
+
+        public static void StructureSheet()
+        {
+            using(var sheet=new Bitmap(1480,466))
             using(var g=Graphics.FromImage(sheet))
             {
                 g.Clear(Color.FromArgb(20,31,53));
@@ -276,7 +361,10 @@ namespace LittleCoal
                     var room=new Studio(new Rectangle(0,0,850,410),.5,i);
                     room.Sofa=false;
                     var plot=room.Plots[0];
-                    plot.Size=16; plot.Start=8+(i%7)*160; plot.Floor=i<7?207:439;
+                    int index=i>Plot.MillStyle?i-1:i;
+                    plot.Size=16;
+                    plot.Start=i==Plot.MillStyle?10:350+(index%7)*160;
+                    plot.Floor=i==Plot.MillStyle?439:index<7?207:439;
                     plot.Design(room.Rng,i);
                     while(plot.Plan.Count>0) plot.Commit();
                     Decor.Draw(g,room);

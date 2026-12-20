@@ -60,7 +60,7 @@ namespace LittleCoal
                     if(w.Bounds.IntersectsWith(room.Area)) g.ExcludeClip(w.Bounds);
             if(!g.IsVisibleClipEmpty)
                 foreach(Plot site in room.Plots)
-                    if(site.Occupied) DrawSite(g,room,site);
+                    if(site.Occupied && !site.Hidden) DrawSite(g,room,site);
             g.Restore(desktop);
             foreach(Plot site in room.Windows)
             {
@@ -79,7 +79,7 @@ namespace LittleCoal
 
         static void DrawSite(Graphics g,Studio room,Plot site)
         {
-            int size=site.Cell;
+            int size=site.Size;
             var lights=site.Built.FindAll(tile=>tile.Tile==Block.Lamp || tile.Tile==Block.LitLamp);
             // Commit order already matches the painter's order. Each tile is drawn once.
             foreach(Piece tile in site.Built)
@@ -98,7 +98,7 @@ namespace LittleCoal
                     }
                     bright=Math.Min(1.18,bright+glow*.5);
                 }
-                int bx=site.GridX+tile.Col*size, by=site.Floor-(tile.Row+1)*size;
+                int bx=site.Start+tile.Col*size, by=site.Floor-(tile.Row+1)*size;
                 if(tile.Detail!='\0') MillArt.Draw(g,tile,bx,by,size,bright);
                 else Lit(g,tile.Tile,bx,by,size,bright);
             }

@@ -22,7 +22,8 @@ namespace LittleCoal
         public const int Back=-1, Mid=0, Front=1;
         public readonly List<Piece> Built=new List<Piece>();
         public readonly Queue<Piece> Plan=new Queue<Piece>();
-        public double Start, Cooldown;
+        public int Start;
+        public double Cooldown;
         public Pet Worker;
         public int Style=-1;
         public int Completed;
@@ -272,7 +273,11 @@ namespace LittleCoal
             if(item.Tile==Block.Air)
             {
                 Built.RemoveAt(Built.Count-1);
-                if(Built.Count==0) Anchor=Pending;
+                if(Built.Count==0)
+                {
+                    Anchor=Pending;
+                    if(PendingMillX.HasValue) { Start=PendingMillX.Value; PendingMillX=null; }
+                }
             }
             else Built.Add(item);
             if(Plan.Count==0) Completed++;
@@ -310,17 +315,25 @@ namespace LittleCoal
             }
             while(Plots.Count<count) Plots.Add(new Plot());
             foreach(var plot in Plots) { plot.Size=Unit; plot.Floor=Area.Bottom; plot.Start=-100000; }
-            foreach(var plot in Plots) Place(plot);
+            // Reflow wide buildings first when the work area changes.
+            foreach(bool wide in new[]{true,false})
+                foreach(var plot in Plots)
+                {
+                    if(plot.NeedsTwoLots!=wide) continue;
+                    plot.Hidden=!Place(plot,false,wide) && plot.Occupied;
+                    if(plot.Hidden && plot.Worker!=null) plot.Worker.StopActivity();
+                    if(plot.PendingMillX.HasValue) plot.PendingMillX=plot.Start;
+                }
             Revision++;
         }
 
-        public Plot Free(bool manual,bool fresh=false)
+        public Plot Free(bool manual,bool mill=false)
         {
             if(!MinecraftArt.Ready) return null;
             Plot best=null;
             foreach(Plot plot in Plots)
-                if(plot.Worker==null && (!fresh || plot.Plan.Count==0) && (manual || Time>=plot.Cooldown) &&
-                    (plot.Occupied || Place(plot,true)) &&
+                if(!plot.Hidden && plot.Worker==null && (manual || Time>=plot.Cooldown) &&
+                    (mill ? plot.Plan.Count==0 && Place(plot,true,true) : plot.Occupied || Place(plot,true)) &&
                     (best==null || plot.Plan.Count>0 || (best.Plan.Count==0 && plot.Completed<best.Completed))) best=plot;
             return best;
         }
@@ -332,6 +345,9 @@ namespace LittleCoal
                 if(plot.Worker!=null) plot.Worker.StopActivity();
                 plot.Plan.Clear();
                 plot.Built.Clear();
+                plot.PendingMillX=null;
+                plot.Style=-1;
+                plot.Hidden=false;
                 plot.Anchor=plot.Pending=0;
                 plot.Cooldown=Time+15;
                 plot.Completed=0;
@@ -353,11 +369,11 @@ namespace LittleCoal
         public double SeatX { get { return Room.Couch+seats[Member]*Room.Scale; } }
         public double WorkX
         {
-            get { return Site.GridX+(Site.Plan.Peek().Col+.5)*Site.Cell; }
+            get { return Site.Start+(Site.Plan.Peek().Col+.5)*Site.Size; }
         }
         public double WorkY
         {
-            get { return Site.Floor-Y-(Site.Plan.Peek().Row+.5)*Site.Cell; }
+            get { return Site.Floor-Y-(Site.Plan.Peek().Row+.5)*Site.Size; }
         }
 
         public void StopActivity()
@@ -408,12 +424,22 @@ namespace LittleCoal
             if(couch) HeadingHome=true;
             else
             {
+                if(plot.Plan.Count==0)
+                {
+                    int style=mill ? Plot.MillStyle : plot.Style<0 ? Room.Rng.Next(Plot.StyleCount)
+                        : (plot.Style+Room.Rng.Next(1,Plot.StyleCount))%Plot.StyleCount;
+                    if(!plot.InWindow && style==Plot.MillStyle && !Room.Place(plot,false,true))
+                    {
+                        if(mill) return false;
+                        // An autonomous builder can still use a single free lot.
+                        style=Room.Rng.Next(Plot.StyleCount-1);
+                        if(style>=Plot.MillStyle) style++;
+                    }
+                    plot.Design(Room.Rng,style);
+                    if(plot.Built.Count==0 && (plot.InWindow || !plot.IsMill)) Room.Place(plot);
+                }
                 Site=plot;
-                if(!plot.Occupied) Room.Place(plot);
                 Site.Worker=this;
-                int style=Site.Style<0 ? Room.Rng.Next(Plot.StyleCount)
-                    : (Site.Style+Room.Rng.Next(1,Plot.StyleCount))%Plot.StyleCount;
-                Site.Design(Room.Rng,mill?Plot.MillStyle:style);
             }
             firstVisit=false;
             return true;
@@ -458,7 +484,8 @@ namespace LittleCoal
             {
                 if(Age<duration) return true;
                 Site.Commit();
-                if(Site.Built.Count==0 && Site.Plan.Count>0) Room.Place(Site);
+                if(Site.Built.Count==0 && Site.Plan.Count>0 && (Site.InWindow || !Site.IsMill))
+                    Room.Place(Site);
                 Room.Revision++;
                 if(Site.Plan.Count==0)
                 {

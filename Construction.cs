@@ -14,7 +14,13 @@ namespace LittleCoal
         public bool Hidden;
         public bool InWindow { get { return Host!=IntPtr.Zero; } }
         public bool Occupied { get { return Worker!=null || Built.Count>0 || Plan.Count>0; } }
-        public Rectangle Footprint { get { return new Rectangle((int)Start,Floor-10*Size,9*Size,10*Size); } }
+        public const int Columns=9, Rows=10;
+        public Rectangle Footprint {
+            get {
+                int width=(IsMill?MillColumns:Columns)*Size, height=(IsMill?MillRows:Rows)*Size;
+                return new Rectangle(Start,Floor-height,width,height);
+            }
+        }
 
         // One character per block. Rows run from the foundation upwards on each layer.
         const string letters="sptwdlgrbafhcekm";
@@ -84,56 +90,77 @@ namespace LittleCoal
         public int Height {
             get {
                 int h=11*Unit;
-                foreach(Plot plot in Windows)
-                    if(!plot.Hidden) h=Math.Max(h,Area.Bottom-plot.Footprint.Top+Unit);
+                foreach(Plot plot in AllPlots)
+                    if(plot.Occupied && !plot.Hidden) h=Math.Max(h,Area.Bottom-plot.Footprint.Top+Unit);
                 return Math.Min(Area.Height,h);
             }
         }
 
         // Choose from available room along the taskbar. Keep enough space in each
         // gap for the remaining lots instead of committing to a fixed grid.
-        public bool Place(Plot plot,bool probe=false)
+        public bool Place(Plot plot,bool probe=false,bool mill=false)
         {
             if(plot.InWindow)
             {
-                plot.Fraction=Rng.NextDouble();
-                Fit(plot,plot.Client);
+                if(!probe)
+                {
+                    plot.Fraction=Rng.NextDouble();
+                    Fit(plot,plot.Client);
+                }
                 return true;
             }
-            int gap=(int)(8*Scale),width=9*Unit,step=width+gap;
+            int gap=(int)(8*Scale),step=Plot.Columns*Unit+gap;
+            int width=(mill?Plot.MillColumns:Plot.Columns)*Unit;
+            int height=(mill?Plot.MillRows:Plot.Rows)*Unit;
+            if(mill && height>Area.Height) return false;
+            int lots=mill?2:1;
             var spans=new List<Rectangle>();
-            if(Sofa && CouchY>Area.Bottom-10*Unit) spans.Add(SofaRect);
+            if(Sofa && CouchY>Area.Bottom-height) spans.Add(SofaRect);
             foreach(Plot other in Plots)
-                if(other!=plot && other.Occupied && other.Start>=Area.Left) spans.Add(other.Footprint);
+            {
+                if(other==plot || !other.Occupied || other.Hidden || other.Start<Area.Left) continue;
+                lots+=other.NeedsTwoLots?2:1;
+                spans.Add(other.Footprint);
+                if(other.PendingMillX.HasValue)
+                    spans.Add(new Rectangle(other.PendingMillX.Value,0,Plot.MillColumns*Unit,1));
+            }
+            if(lots>Plots.Count) return false;
             spans.Sort((a,b)=>a.Left.CompareTo(b.Left));
             spans.Add(new Rectangle(Area.Right,0,1,1));
             var choices=new List<int>();
             int lo=Area.Left+gap;
             foreach(Rectangle span in spans)
             {
-                int slots=(span.Left-lo)/step;
-                if(probe && slots>0) return true;
-                for(int i=0;i<slots;i++)
-                    choices.Add(lo+i*step+Rng.Next(1+span.Left-lo-slots*step));
+                // Reserve the real width (20 blocks, slightly wider than two
+                // ordinary lots), then leave room for whole ordinary lots.
+                int spare=span.Left-lo-width-gap;
+                if(spare>=0)
+                {
+                    if(probe) return true;
+                    for(int offset=0;offset<=spare;offset+=step)
+                        choices.Add(lo+offset+Rng.Next(1+spare%step));
+                }
                 lo=Math.Max(lo,span.Right+gap);
             }
-            if(probe) return false;
-            if(choices.Count>0) plot.Start=choices[Rng.Next(choices.Count)];
-            else if(plot.Start<Area.Left) plot.Start=Area.Left+gap+Plots.IndexOf(plot)*step;
-            return choices.Count>0;
+            if(choices.Count==0) return false;
+            int x=choices[Rng.Next(choices.Count)];
+            if(mill && plot.Built.Count>0 && plot.Start>=Area.Left) plot.PendingMillX=x;
+            else plot.Start=x;
+            return true;
         }
 
-        static int WindowUnit(Rectangle client,double scale)
+        static int WindowUnit(Rectangle client,double scale,bool mill=false)
         {
-            return Math.Min((int)(26*scale),Math.Min((client.Width-(int)(64*scale))/9,(client.Height-12)/10));
+            int cols=mill?Plot.MillColumns:Plot.Columns,rows=mill?Plot.MillRows:Plot.Rows;
+            return Math.Min((int)(26*scale),Math.Min((client.Width-(int)(64*scale))/cols,(client.Height-12)/rows));
         }
         void Fit(Plot plot,Rectangle client)
         {
             plot.Client=client;
-            plot.Size=WindowUnit(client,Scale);
+            plot.Size=WindowUnit(client,Scale,plot.IsMill);
             plot.Floor=client.Bottom-4;
             int margin=(int)(32*Scale);
-            plot.Start=client.Left+margin+Math.Round(plot.Fraction*(client.Width-2*margin-9*plot.Size));
+            plot.Start=client.Left+margin+(int)Math.Round(plot.Fraction*(client.Width-2*margin-plot.Footprint.Width));
         }
         public Plot WindowSite(IntPtr id,Rectangle client,bool manual,bool reserve)
         {

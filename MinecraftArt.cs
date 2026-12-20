@@ -74,7 +74,12 @@ namespace LittleCoal
                             using(var raw=new Bitmap(data))
                             {
                                 if(raw.Width!=raw.Height || raw.Width>256) return false;
-                                cache.Add(pair.Key,(Bitmap)raw.Clone());
+                                // A detached ARGB bitmap supports 1:1 rotations of
+                                // indexed logs and preserves RGB even at zero alpha.
+                                var copy=new Bitmap(raw.Width,raw.Height);
+                                cache.Add(pair.Key,copy);
+                                for(int y=0;y<raw.Height;y++)
+                                    for(int x=0;x<raw.Width;x++) copy.SetPixel(x,y,raw.GetPixel(x,y));
                             }
                         }
                     }

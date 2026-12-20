@@ -7,13 +7,13 @@ namespace LittleCoal
 {
     sealed partial class Plot
     {
-        public const int MillStyle=7;
-        // Old pieces keep their grid until demolition is finished.
+        public const int MillStyle=7, MillColumns=20, MillRows=24;
+        // Keep the existing building in place while its replacement is reserved.
+        public int? PendingMillX;
         public bool IsMill { get { return Built.Count==0 ? Style==MillStyle : Built[0].Detail!='\0'; } }
-        public int Cell { get { return IsMill?Math.Max(1,Size*10/24):Size; } }
-        public int GridX { get { return (int)Start+(IsMill?(9*Size-20*Cell)/2:0); } }
+        public bool NeedsTwoLots { get { return IsMill || PendingMillX.HasValue; } }
 
-        // The supplied mill reference on a finer grid. Each row shows the
+        // The supplied mill reference at full block size. Each row shows the
         // distant masonry, timber frame and foreground sails, from left to right.
         static readonly string[] mill={
             @"....xxxxxc.......... .................... ....................",
@@ -68,10 +68,10 @@ namespace LittleCoal
         {
             Pending=Front;
             for(int layer=Back;layer<=Front;layer++)
-                for(int y=0;y<24;y++)
-                    for(int x=0;x<20;x++)
+                for(int y=0;y<MillRows;y++)
+                    for(int x=0;x<MillColumns;x++)
                     {
-                        char code=mill[23-y][(layer+1)*21+x];
+                        char code=mill[MillRows-1-y][(layer+1)*(MillColumns+1)+x];
                         if(code=='.') continue;
                         Plan.Enqueue(new Piece(x,y,layer,Material(code)){Detail=code});
                     }
