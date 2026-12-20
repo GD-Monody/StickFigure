@@ -315,19 +315,6 @@ namespace LittleCoal
                 relaxed=1-lift*.6;
                 gesture=lift;
             }
-            else if(act==Act.Think)
-            {
-                // One hand under the chin, the other forearm folded across the chest to support the elbow.
-                double ponder=Beat(a,.08,.5,2.05,2.55), nod=Beat(a,1.45,1.65,1.8,2.0);
-                hip.X-=1.2*ponder;
-                back.X+=.8*ponder;
-                neck.X+=1.8*ponder;
-                neck.Y+=.6*ponder+1.1*nod;
-                lh=Mix(lh,new V(9,16),ponder);
-                rh=Mix(rh,new V(4.6+.55*Sin(a*7),-4.6),ponder);
-                relaxed=1-ponder;
-                gesture=ponder*.5;
-            }
             else if(act==Act.LookUp)
             {
                 // Shade the eyes with one hand, tilt the head back and take in the window overhead.
@@ -606,6 +593,27 @@ namespace LittleCoal
                 stand.LeftKnee=Joint(stand.Hip,stand.LeftFoot,23,1);
                 stand.RightKnee=Joint(stand.Hip,stand.RightFoot,23,1);
                 result=BlendPose(result,stand,invert);
+            }
+            if(act==Act.Think)
+            {
+                // Traced from the reference screenshot: one elbow drops to the belly,
+                // its forearm crosses level to the other elbow, and that arm folds up
+                // to rest the hand at the chin. The junction of hand and elbow is the
+                // dark fold in the middle of the arm triangle.
+                double ponder=Beat(a,.08,.5,2.05,2.55);
+                Pose folded=new Pose();
+                folded.Hip=new V(1.4,-46.6);
+                folded.Chest=new V(3.1,-71.6);
+                folded.Head=new V(6.5,-91.8);
+                folded.LeftArm=new V(1.7,-59.3);
+                folded.LeftHand=new V(14.0,-59.6);
+                folded.RightArm=new V(16.7,-61.0);
+                folded.RightHand=folded.Head+new V(.644,.765)*(p.Member==2?16.07:11.3);
+                folded.LeftFoot=new V(-12.2,-4.2);
+                folded.RightFoot=new V(14.6,-2.8);
+                folded.LeftKnee=new V(-6.0,-20.2);
+                folded.RightKnee=new V(10.2,-28.65);
+                result=BlendPose(result,folded,ponder);
             }
             if(act==Act.Lounge) result=BlendPose(result,LoungePose(p,t),Ease(a/.51));
             if(p.Duck>.001)

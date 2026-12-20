@@ -87,6 +87,16 @@ namespace LittleCoal
             }
         }
 
+        static void FoldedArm(Graphics g,Pen pen,V from,V to,double a1,double b1,double a2,double b2)
+        {
+            V d=to-from,side=new V(-d.Y,d.X);
+            using(GraphicsPath path=new GraphicsPath())
+            {
+                path.AddBezier(from,from+d*a1+side*b1,from+d*a2+side*b2,to);
+                g.DrawPath(pen,path);
+            }
+        }
+
         static V DrawMember(Graphics g,Pet p,ref V snack)
         {
             Pose pose=Sample(p);
@@ -124,8 +134,18 @@ namespace LittleCoal
                     Curve(g,pen,hip,knee2,foot2,.28);
                     Curve(g,pen,hip,spine,shoulder,.9);
                     g.DrawLine(pen,shoulder,neck);
-                    Curve(g,pen,shoulder,elbow1,hand1,.76);
-                    Curve(g,pen,shoulder,elbow2,hand2,.76);
+                    if (p.Action==Act.Think)
+                    {
+                        FoldedArm(g,pen,shoulder,elbow1,.2368,.36,.719,.28);
+                        FoldedArm(g,pen,elbow1,hand1,.3351,-.0296,.6898,.112);
+                        FoldedArm(g,pen,shoulder,elbow2,.3045,-.1942,.8039,.2614);
+                        FoldedArm(g,pen,elbow2,hand2,.2927,.1665,.7026,.1174);
+                    }
+                    else
+                    {
+                        Curve(g,pen,shoulder,elbow1,hand1,.76);
+                        Curve(g,pen,shoulder,elbow2,hand2,.76);
+                    }
                     if (!orange) Oval(g,tone,head,11+pad/2,11+pad/2);
                 }
             }
