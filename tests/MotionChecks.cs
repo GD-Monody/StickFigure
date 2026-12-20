@@ -160,7 +160,7 @@ namespace LittleCoal
             Advance(yawner,90);
             Pose gape=Drawing.Sample(yawner);
             Check((gape.RightHand-gape.Head).Length<16,"yawn hand covers mouth");
-            Act[] fresh={Act.Bow,Act.Salute,Act.Scratch,Act.Cheer,Act.Point,Act.ShadowBox,Act.Kick,Act.March,Act.Cartwheel,Act.Roll,Act.Handstand};
+            Act[] fresh={Act.Bow,Act.Salute,Act.Scratch,Act.Cheer,Act.Point,Act.ShadowBox,Act.Kick,Act.March,Act.Cartwheel,Act.Roll,Act.Handstand,Act.LookUp};
             using(var bmap=new Bitmap(240,240))
             using(var canvas=Graphics.FromImage(bmap))
             {
@@ -251,6 +251,13 @@ namespace LittleCoal
             Advance(stander,140);
             Pose hand=Drawing.Sample(stander);
             Check(hand.LeftFoot.Y<-90 && hand.RightFoot.Y<-85 && hand.LeftHand.Y>-6 && hand.RightHand.Y>-6,"handstand balances upside down");
+            var gazer=Actor(1,300,1);
+            double idleTop=Drawing.Sample(gazer).Head.Y;
+            gazer.Command(Act.LookUp);
+            Advance(gazer,70);
+            Pose sky=Drawing.Sample(gazer);
+            Check(sky.Head.Y<idleTop-2.5,"look up raises the chin");
+            Check((sky.RightHand-sky.Head).Length<16,"look up shades the eyes with a hand");
             using(var sheet=new Bitmap(1200,675))
             using(var g=Graphics.FromImage(sheet))
             {

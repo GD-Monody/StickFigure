@@ -44,9 +44,14 @@ namespace LittleCoal
         public IntPtr Id;
         public Rectangle Bounds,Client;
         public bool CanStand;
+        public bool Ready;
         public WindowFrame(IntPtr id,Rectangle bounds,bool canStand)
         {
-            Id=id; Bounds=Client=bounds; CanStand=canStand;
+            Id=id; Bounds=Client=bounds; CanStand=canStand; Ready=true;
+        }
+        public WindowFrame(IntPtr id,Rectangle bounds,bool canStand,bool ready)
+        {
+            Id=id; Bounds=Client=bounds; CanStand=canStand; Ready=ready;
         }
     }
 
@@ -66,6 +71,7 @@ namespace LittleCoal
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder text,int count);
         [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int Bounds(IntPtr h,int attr,out Rect rect,int size);
         [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int Cloak(IntPtr h,int attr,out int flags,int size);
+        [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr wParam,IntPtr lParam,uint flags,uint timeout,out IntPtr result);
 
         // All five timers run on the same UI thread. Only enumerate once per refresh.
         static readonly Stopwatch clock=Stopwatch.StartNew();
@@ -74,6 +80,21 @@ namespace LittleCoal
         static readonly StringBuilder kind=new StringBuilder(128);
         static readonly uint self=(uint)Process.GetCurrentProcess().Id;
         static long refreshAt;
+        sealed class Watch
+        {
+            public Rectangle Bounds,Client;
+            public long Since,First;
+            public bool Admitted;
+        }
+        // A window that has just appeared (or is still settling) is not a landing place yet.
+        // Once admitted it stays admitted for its lifetime, so dragging it later is still fine.
+        static readonly Dictionary<IntPtr,Watch> watches=new Dictionary<IntPtr,Watch>();
+        internal const int SettleMs=1200;
+        internal static bool Responding(IntPtr h,uint timeoutMs)
+        {
+            IntPtr result;
+            return SendMessageTimeout(h,0,IntPtr.Zero,IntPtr.Zero,0x0002,timeoutMs,out result)!=IntPtr.Zero;
+        }
         static bool Read(IntPtr h, IntPtr unused)
         {
             uint pid;
@@ -98,6 +119,7 @@ namespace LittleCoal
             frame.Client=Rectangle.Empty;
             if(GetClientRect(h,out client) && ClientToScreen(h,ref origin))
                 frame.Client=Rectangle.Intersect(frame.Bounds,new Rectangle(origin.X,origin.Y,client.R,client.B));
+            frame.Ready=false;
             windows.Add(frame);
             return true;
         }
@@ -108,10 +130,48 @@ namespace LittleCoal
             {
                 windows.Clear();
                 EnumWindows(Read,IntPtr.Zero);
+                Settle();
                 Snapshot=windows.ToArray();
                 refreshAt=clock.ElapsedMilliseconds+42;
             }
             return Snapshot;
+        }
+
+        // Time from stopwatch; a window must keep the same bounds and client area for
+        // SettleMs before pets may land on it or UI Automation may read its controls.
+        internal static bool Admission(IntPtr id,Rectangle bounds,Rectangle client,long now)
+        {
+            Watch w;
+            if(!watches.TryGetValue(id,out w))
+            {
+                w=new Watch { First=now };
+                watches[id]=w;
+            }
+            if(w.Bounds!=bounds || w.Client!=client)
+            {
+                w.Bounds=bounds; w.Client=client; w.Since=now;
+            }
+            if(!w.Admitted && now-w.Since>=SettleMs && now-w.First>=SettleMs) w.Admitted=true;
+            return w.Admitted;
+        }
+
+        static void Settle()
+        {
+            long now=clock.ElapsedMilliseconds;
+            for(int i=0;i<windows.Count;i++)
+            {
+                WindowFrame f=windows[i];
+                f.Ready=Admission(f.Id,f.Bounds,f.Client,now);
+                windows[i]=f;
+            }
+            if(watches.Count>windows.Count)
+            {
+                var live=new HashSet<IntPtr>();
+                foreach(WindowFrame f in windows) live.Add(f.Id);
+                var gone=new List<IntPtr>();
+                foreach(IntPtr id in watches.Keys) if(!live.Contains(id)) gone.Add(id);
+                foreach(IntPtr id in gone) watches.Remove(id);
+            }
         }
 
         public static Ledge[] Capture(Rectangle area,double scale,bool force)
@@ -138,7 +198,7 @@ namespace LittleCoal
             {
                 WindowFrame window=frames[i];
                 Rectangle r=window.Bounds;
-                if(!window.CanStand || r.Top<area.Top+112*scale || r.Top>area.Bottom-36*scale ||
+                if(!window.CanStand || !window.Ready || r.Top<area.Top+112*scale || r.Top>area.Bottom-36*scale ||
                    r.Height<55*scale || r.Width<90*scale || !area.IntersectsWith(r)) continue;
                 pieces.Clear();
                 pieces.Add(new Ledge(window.Id,r,Math.Max(r.Left,area.Left),Math.Min(r.Right,area.Right)));

@@ -317,15 +317,29 @@ namespace LittleCoal
             }
             else if(act==Act.Think)
             {
+                // One hand under the chin, the other forearm folded across the chest to support the elbow.
                 double ponder=Beat(a,.08,.5,2.05,2.55), nod=Beat(a,1.45,1.65,1.8,2.0);
-                hip.X-=1.8*ponder;
-                back.X+=2.2*ponder;
-                neck.X+=3.4*ponder;
-                neck.Y+=1.2*ponder+1.3*nod;
-                lh=Mix(lh,new V(10,17),ponder);
-                rh=Mix(rh,new V(5.5+.6*Sin(a*7),-4.5),ponder);
+                hip.X-=1.2*ponder;
+                back.X+=.8*ponder;
+                neck.X+=1.8*ponder;
+                neck.Y+=.6*ponder+1.1*nod;
+                lh=Mix(lh,new V(9,16),ponder);
+                rh=Mix(rh,new V(4.6+.55*Sin(a*7),-4.6),ponder);
                 relaxed=1-ponder;
                 gesture=ponder*.5;
+            }
+            else if(act==Act.LookUp)
+            {
+                // Shade the eyes with one hand, tilt the head back and take in the window overhead.
+                double lift=Beat(a,.06,.42,2.25,2.72), sway=Sin(a*1.9), tilt=Sin(a*2.4);
+                hip.X+=1.6*lift;
+                back.X-=3.4*lift; back.Y-=1.6*lift;
+                neck.X+=(-4.2-1.2*sway)*lift;
+                neck.Y-=5.2*lift;
+                lh=Mix(lh,new V(-13,20),lift);
+                rh=Mix(rh,new V(12.5+.9*tilt,-21.5+.7*tilt),lift);
+                relaxed=1-lift;
+                gesture=lift;
             }
             else if(act==Act.Dance)
             {

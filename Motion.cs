@@ -4,7 +4,7 @@ using System.Drawing;
 namespace LittleCoal
 {
     enum Act { Idle, Walk, Wave, Reach, Sit, Sleep, Snack, Jump, Flip, Fall, Held, Land, Lineup, HighFive, Windup, Stretch, Perch, Lounge, Work, Look, BalancePose, Yawn, Think, Dance, Clap,
-        Bow, Salute, Scratch, Cheer, Point, ShadowBox, Kick, March, Cartwheel, Roll, Handstand, Climb }
+        Bow, Salute, Scratch, Cheer, Point, ShadowBox, Kick, March, Cartwheel, Roll, Handstand, Climb, LookUp }
 
     // Positions and velocities are in desktop pixels. The rig uses scale-independent units.
     sealed partial class Pet
@@ -209,6 +209,7 @@ namespace LittleCoal
                 case Act.Cartwheel: return 1.3;
                 case Act.Roll: return 1.38;
                 case Act.Handstand: return 2.8;
+                case Act.LookUp: return 2.9;
                 default: return 1.8;
             }
         }
@@ -327,6 +328,7 @@ namespace LittleCoal
             if (r < .88) { Change(Act.Cartwheel,1.3); return; }
             if (r < .90) { Change(Act.Roll,Duration(Act.Roll)); return; }
             if (r < .92) { Change(Act.Handstand,2.8); return; }
+            if (r < .945 && WindowOverhead()) { Change(Act.LookUp,2.9); return; }
             if (r < .955) { Change(Act.Sit, 4 + random.NextDouble() * 5); return; }
             if (r < .98) { Change(Act.Sleep, 8); return; }
             if (r < .995)

@@ -75,6 +75,11 @@ namespace LittleCoal
                   map[0].Left==300 && map[0].Right==330 && map[1].Left==390 && map[1].Right==500,
                   "ui: platform rects filtered and split around front windows");
 
+            WindowFrame unready=Frame(14,100,200,700,480,true);
+            unready.Ready=false;
+            Ledge[] quiet=UiMap.Project(new[]{unready},area,1,new[]{ Box(unready,300,330,200,34,"late") });
+            Check(quiet.Length==0,"ui: controls of a window that has not settled are ignored");
+
             // 2) climb from the taskbar onto a button, then follow layout and window moves
             WindowFrame win=Frame(21,100,200,760,500,false);
             WindowFrame[] one={win};

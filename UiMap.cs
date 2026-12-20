@@ -85,6 +85,7 @@ namespace LittleCoal
             for(int i=0;i<frames.Length && budget>0;i++)
             {
                 WindowFrame window=frames[i];
+                if(!window.Ready) continue;
                 if(!window.Bounds.IntersectsWith(current.Area)) continue;
                 if(window.Bounds.Width<120 || window.Bounds.Height<90) continue;
                 budget--;
@@ -96,6 +97,9 @@ namespace LittleCoal
 
         static void ScanWindow(WindowFrame window,List<Platform> into)
         {
+            // A window that is still loading may not answer window messages; walking its
+            // automation tree at that moment can stall the application, so wait for it.
+            if(!WindowMap.Responding(window.Id,200)) return;
             try
             {
                 AutomationElement root=AutomationElement.FromHandle(window.Id);
@@ -163,6 +167,7 @@ namespace LittleCoal
             for(int i=0;i<frames.Count;i++)
             {
                 WindowFrame window=frames[i];
+                if(!window.Ready) continue;
                 Rectangle bounds=window.Bounds;
                 if(!bounds.IntersectsWith(area)) continue;
                 for(int p=0;p<platforms.Length;p++)

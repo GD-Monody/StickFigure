@@ -87,6 +87,26 @@ namespace LittleCoal
                 second|=free.StandingOn==b.Id;
             }
             Assert(first && second,"autonomous travel between two windows");
+            // New windows need a moment to settle before pets may land on them.
+            WindowFrame fresh=new WindowFrame(new IntPtr(9),new Rectangle(60,200,500,380),true,false);
+            Assert(WindowMap.Visible(new[]{fresh},area,1).Length==0,"a window that has not settled offers no ledge");
+            IntPtr watchId=new IntPtr(424242);
+            Rectangle probeRect=new Rectangle(760,420,320,200);
+            bool seen=WindowMap.Admission(watchId,probeRect,probeRect,1000);
+            bool settling=WindowMap.Admission(watchId,probeRect,probeRect,1600);
+            bool settled=WindowMap.Admission(watchId,probeRect,probeRect,2250);
+            Assert(!seen && !settling && settled,"a new window must settle for a moment before it is ready");
+            IntPtr movingId=new IntPtr(424243);
+            WindowMap.Admission(movingId,probeRect,probeRect,1000);
+            Rectangle widen=new Rectangle(760,420,420,260);
+            bool waiting=WindowMap.Admission(movingId,widen,widen,1700);
+            bool readyAgain=WindowMap.Admission(movingId,widen,widen,3000);
+            Assert(!waiting && readyAgain,"a settling window that changes shape waits again");
+            IntPtr movedId=new IntPtr(424244);
+            WindowMap.Admission(movedId,probeRect,probeRect,1000);
+            WindowMap.Admission(movedId,probeRect,probeRect,2500);
+            Rectangle shifted=new Rectangle(800,460,320,200);
+            Assert(WindowMap.Admission(movedId,shifted,shifted,2600),"an admitted window stays ready when dragged later");
             var onScreen=Screen.PrimaryScreen.WorkingArea;
             using(Graphics display=Graphics.FromHwnd(IntPtr.Zero))
                 Console.WriteLine("Visible ledge segments on primary screen: "+WindowMap.Capture(onScreen,display.DpiX/96,true).Length);

@@ -34,6 +34,21 @@ namespace LittleCoal
             }
         }
 
+        // Is there a window hanging above the pet, close enough that looking up makes sense?
+        public bool WindowOverhead()
+        {
+            if(InWindow) return false;
+            double head=Y-112*Scale;
+            foreach(WindowFrame w in frames)
+            {
+                if(!w.Ready) continue;
+                if(X<w.Bounds.Left+12*Scale || X>w.Bounds.Right-12*Scale) continue;
+                if(w.Bounds.Bottom>head || w.Bounds.Bottom<head-460*Scale) continue;
+                return true;
+            }
+            return false;
+        }
+
         Ledge FirstBelow(double from,double x)
         {
             if(returning) return new Ledge();

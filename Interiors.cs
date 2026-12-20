@@ -78,6 +78,7 @@ namespace LittleCoal
             x=X;
             for(int i=0;i<frames.Length;i++)
             {
+                if(!frames[i].Ready) continue;
                 if(InWindow && frames[i].Id==support.Id) continue;
                 Ledge floor=InsideFloor(frames[i]);
                 double spot;

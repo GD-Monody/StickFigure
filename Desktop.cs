@@ -341,6 +341,7 @@ namespace LittleCoal
                 actions.DropDownItems.Add("快步走",null,delegate {pet.Stroll(1.34);});
                 actions.DropDownItems.Add("蹑手蹑脚",null,delegate {pet.Stroll(.61,true);});
                 actions.DropDownItems.Add("四处张望",null,delegate {pet.Command(Act.Look);});
+                actions.DropDownItems.Add("抬头看窗口",null,delegate {pet.Command(Act.LookUp);});
                 actions.DropDownItems.Add("单脚平衡",null,delegate {pet.Command(Act.BalancePose);});
                 actions.DropDownItems.Add("托腮思考",null,delegate {pet.Command(Act.Think);});
                 actions.DropDownItems.Add("打哈欠",null,delegate {pet.Command(Act.Yawn);});
