@@ -271,7 +271,15 @@ namespace LittleCoal
                 room.Auto=!room.Auto;
                 if(!room.Auto) foreach(Desktop d in friends) if(d.pet.Site!=null) d.pet.StopActivity();
             });
-            groupMenu.Opening+=delegate { sofa.Checked=room.Sofa;auto.Checked=room.Auto; };
+            var behind=(ToolStripMenuItem)groupMenu.Items.Add("窗口遮挡桌面建筑",null,delegate {
+                room.DesktopBehind=!room.DesktopBehind;
+                room.Revision++;
+            });
+            groupMenu.Opening+=delegate {
+                sofa.Checked=room.Sofa;
+                auto.Checked=room.Auto;
+                behind.Checked=room.DesktopBehind;
+            };
             groupMenu.Items.Add("清空桌面和窗口方块",null,delegate {room.Clear();});
             groupMenu.Items.Add(new ToolStripSeparator());
             groupMenu.Items.Add("退出五色",null,delegate { friends[2].Close(); });

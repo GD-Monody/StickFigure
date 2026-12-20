@@ -156,9 +156,47 @@ namespace LittleCoal
             Require(room.Windows.Count==0,"discard closed window plot");
         }
 
+        static void CheckDesktopMask()
+        {
+            var screen=new Rectangle(-1240,80,1200,840);
+            var room=new Studio(screen,1,55);
+            var plot=room.Plots[0];
+            plot.Start=screen.Left+420;
+            plot.Built.Add(new Piece(0,0,Block.Stone));
+            int top=screen.Bottom-room.Height;
+            int y=room.Height-12;
+            var cover=new WindowFrame(new IntPtr(77),
+                new Rectangle((int)plot.Start+16,screen.Top,360,screen.Height),true);
+            using(var image=new Bitmap(screen.Width,room.Height))
+            using(var g=Graphics.FromImage(image))
+            {
+                g.TranslateTransform(-screen.Left,-top);
+                Action paint=delegate { g.Clear(Color.Transparent); Decor.Draw(g,room,false); };
+                room.SyncWindows(new[]{cover});
+                paint();
+                Require(image.GetPixel(425,y).A>0 && image.GetPixel(441,y).A==0,
+                    "partial desktop occlusion in translated backdrop");
+                int revision=room.Revision;
+                cover.Bounds.Offset(110,0);
+                room.SyncWindows(new[]{cover});
+                paint();
+                Require(room.Revision>revision && image.GetPixel(441,y).A>0,"moving a window reveals completed construction");
+                room.SyncWindows(new[]{new WindowFrame(cover.Id,screen,false)});
+                paint();
+                Require(image.GetPixel(425,y).A==0,"maximized window hides desktop blocks");
+                room.DesktopBehind=false;
+                paint();
+                Require(image.GetPixel(425,y).A>0,"tray option restores foreground placement");
+                room.DesktopBehind=true;
+                room.SyncWindows(new WindowFrame[0]);
+                paint();
+                Require(image.GetPixel(425,y).A>0 && plot.Built.Count==1,"uncovering preserves the original block");
+            }
+        }
+
         public static void Run()
         {
-            CheckRoll(); CheckPlans(); CheckRoom();
+            CheckRoll(); CheckPlans(); CheckRoom(); CheckDesktopMask();
         }
 
         public static void Preview(string encoder)

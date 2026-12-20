@@ -52,18 +52,25 @@ namespace LittleCoal
                 Drawing.Couch(g);
                 g.Restore(saved);
             }
-            foreach(Plot site in room.AllPlots)
+            // Desktop plots share one mask, including the flying blocks and
+            // placement effects. Restore it before painting window-owned plots.
+            var desktop=g.Save();
+            if(room.DesktopBehind)
+                foreach(WindowFrame w in room.Frames)
+                    if(w.Bounds.IntersectsWith(room.Area)) g.ExcludeClip(w.Bounds);
+            if(!g.IsVisibleClipEmpty)
+                foreach(Plot site in room.Plots)
+                    if(site.Occupied) DrawSite(g,room,site);
+            g.Restore(desktop);
+            foreach(Plot site in room.Windows)
             {
                 if(site.Hidden || !site.Occupied) continue;
                 var state=g.Save();
-                if(site.InWindow)
+                g.SetClip(site.Client,CombineMode.Intersect);
+                foreach(WindowFrame w in room.Frames)
                 {
-                    g.SetClip(site.Client,CombineMode.Intersect);
-                    foreach(WindowFrame w in room.Frames)
-                    {
-                        if(w.Id==site.Host) break;
-                        if(w.Bounds.IntersectsWith(site.Client)) g.ExcludeClip(w.Bounds);
-                    }
+                    if(w.Id==site.Host) break;
+                    if(w.Bounds.IntersectsWith(site.Client)) g.ExcludeClip(w.Bounds);
                 }
                 DrawSite(g,room,site);
                 g.Restore(state);
@@ -180,7 +187,7 @@ namespace LittleCoal
                     layer=new Layer(bounds.Width,height=room.Height);
                 }
             }
-            room.SyncWindows(WindowMap.Snapshot);
+            room.SyncWindows(room.MaskDesktop ? WindowMap.RefreshFrames(false) : WindowMap.Snapshot);
             int needed=room.Height;
             if(needed>height || needed<height-3*room.Unit)
             {

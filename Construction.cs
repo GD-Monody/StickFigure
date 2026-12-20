@@ -71,6 +71,10 @@ namespace LittleCoal
     {
         public readonly List<Plot> Windows=new List<Plot>();
         public WindowFrame[] Frames=new WindowFrame[0];
+        public bool DesktopBehind=true;
+        public bool MaskDesktop {
+            get { return Visible && DesktopBehind && Plots.Exists(p=>p.Occupied); }
+        }
         public IEnumerable<Plot> AllPlots {
             get {
                 foreach(var plot in Plots) yield return plot;
@@ -150,7 +154,9 @@ namespace LittleCoal
             if(frames==null || frames==Frames) return;
             var previous=Frames;
             Frames=frames;
-            if(Windows.Count==0) return;
+            // A finished desktop building is otherwise static. Repaint its
+            // exposed pixels on window movement even without any indoor plots.
+            if(Windows.Count==0 && !MaskDesktop) return;
             bool dirty=previous.Length!=frames.Length;
             for(int j=0;!dirty && j<frames.Length;j++)
                 dirty=frames[j].Id!=previous[j].Id || frames[j].Bounds!=previous[j].Bounds;

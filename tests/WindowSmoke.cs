@@ -90,6 +90,21 @@ namespace LittleCoal
                 if(phase==0 && attached && MinecraftArt.Ready)
                 {
                     var room=new Studio(area,scale,76);
+                    var plot=room.Plots[0];
+                    plot.Start=host.Bounds.Left-room.Unit/2;
+                    plot.Floor=host.Client.Bottom-8;
+                    plot.Built.Add(new Piece(0,0,Block.Stone));
+                    room.SyncWindows(new[]{host});
+                    using(var mask=new Bitmap(2*room.Unit,2*room.Unit))
+                    using(var canvas=Graphics.FromImage(mask))
+                    {
+                        canvas.TranslateTransform(room.Unit-host.Bounds.Left,room.Unit-plot.Floor);
+                        Decor.Draw(canvas,room,false);
+                        bool masked=mask.GetPixel(room.Unit-4,room.Unit/2).A!=0 &&
+                            mask.GetPixel(room.Unit+4,room.Unit/2).A==0;
+                        Console.WriteLine("Desktop clipped at measured frame: "+masked);
+                        ok&=masked;
+                    }
                     room.SyncWindows(frames);
                     p.Room=room;
                     bool assigned=p.VisitStudio(false,true,true);

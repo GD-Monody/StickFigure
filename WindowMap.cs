@@ -102,7 +102,7 @@ namespace LittleCoal
             return true;
         }
 
-        public static Ledge[] Capture(Rectangle area,double scale,bool force)
+        internal static WindowFrame[] RefreshFrames(bool force)
         {
             if(force || clock.ElapsedMilliseconds>=refreshAt)
             {
@@ -111,6 +111,12 @@ namespace LittleCoal
                 Snapshot=windows.ToArray();
                 refreshAt=clock.ElapsedMilliseconds+42;
             }
+            return Snapshot;
+        }
+
+        public static Ledge[] Capture(Rectangle area,double scale,bool force)
+        {
+            RefreshFrames(force);
             Ledge[] shelves=Visible(windows,area,scale);
             if(!UiMap.Enabled) return shelves;
             UiMap.Observe(Snapshot,area);
