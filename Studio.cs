@@ -363,6 +363,16 @@ namespace LittleCoal
         public Plot Site;
         public bool HeadingHome;
         public bool Busy { get { return Site!=null || HeadingHome; } }
+        public double Duck, DuckTarget;
+        public bool DesktopBuilder
+        {
+            get
+            {
+                return Room!=null && Room.Visible && Room.Area==Area && Room.DesktopBehind
+                    && Site!=null && !Site.InWindow
+                    && !InWindow && !OnShelf && !Air && Action!=Act.Held && Action!=Act.Climb;
+            }
+        }
         double nextActivity;
         bool firstVisit=true;
         static readonly double[] seats={102,276,44,216,159};
@@ -450,6 +460,27 @@ namespace LittleCoal
             X=Limit(SeatX,Left,Right);
             double t=Limit(Age/.58,0,1);
             Y=Area.Bottom+(Room.CouchY-Area.Bottom)*t*(2-t);
+        }
+
+        // A desktop builder ducks as it passes under the lower edge of a window.
+        // The target is the amount needed to put its head under that edge.
+        void UpdateDuck(double dt)
+        {
+            double want=0;
+            if(DesktopBuilder)
+            {
+                const double stand=98, crouch=67;
+                foreach(WindowFrame w in Room.Frames)
+                {
+                    if(w.Bounds.Right<=X-30*Scale || w.Bounds.Left>=X+30*Scale) continue;
+                    if(w.Bounds.Bottom<=Y-stand*Scale || w.Bounds.Top>=Y) continue;
+                    double available=(Y-w.Bounds.Bottom)/Scale;
+                    double need=(stand-available)/(stand-crouch);
+                    if(need>want) want=need;
+                }
+            }
+            DuckTarget=Pet.Limit(want,0,1);
+            Duck+=(DuckTarget-Duck)*(1-Math.Exp(-13*dt));
         }
 
         bool StudioStep()

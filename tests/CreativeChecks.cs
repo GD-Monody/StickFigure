@@ -314,6 +314,67 @@ namespace LittleCoal
         public static void Run()
         {
             CheckRoll(); CheckPlans(); CheckSofaFall(); CheckWindmill(); CheckRoom(); CheckDesktopMask();
+            CheckWindowDuck();
+        }
+
+        static void CheckWindowDuck()
+        {
+            var screen=new Rectangle(0,0,1200,800);
+            var room=new Studio(screen,1,42);
+            room.Auto=false;
+            var p=Actor(screen,140,2,1);
+            p.Room=room;
+            Require(p.VisitStudio(false,true),"desktop builder assigned for window duck");
+            Require(p.DesktopBuilder,"desktop builder is recognized as a worker");
+            Pose standing=Drawing.Sample(p);
+            double standingTop=p.Y+standing.Head.Y-11*p.Scale;
+            int spot=(int)Math.Round(p.WorkX-46*p.Scale);
+            var cover=new WindowFrame(new IntPtr(91),
+                new Rectangle(spot-110,screen.Top,380,screen.Bottom-78-screen.Top),true);
+            room.SyncWindows(new[]{cover});
+            for(int i=0;i<4000 && p.Action!=Act.Work;i++) Advance(p,1);
+            Require(p.Action==Act.Work,"builder reaches the desk site under the window");
+            Advance(p,120);
+            Require(p.DuckTarget>.5 && p.Duck>.45,"foreground window makes the builder duck");
+            Pose duck=Drawing.Sample(p);
+            double duckedTop=p.Y+duck.Head.Y-11*p.Scale;
+            Require(duckedTop>=cover.Bounds.Bottom-2*p.Scale,"ducked head clears the window's lower edge");
+            Require(duckedTop>standingTop+12*p.Scale,"duck lowers the head by the needed amount");
+
+            double saved=p.Duck;
+            p.Duck=0;
+            int clipped=0,loose=0,kept=0;
+            using(var bmp=new Bitmap(300,300))
+            using(var g=Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                Point origin=new Point((int)Math.Round(p.X)-150,(int)Math.Round(p.Y)-154);
+                p.ClipToWindow(g,origin);
+                p.ClipBehindWindows(g,origin);
+                Drawing.Draw(g,p,150,154,(float)p.Scale);
+                for(int y=0;y<300;y++) for(int x=0;x<300;x++)
+                    if(bmp.GetPixel(x,y).A>0)
+                    {
+                        if(cover.Bounds.Contains(origin.X+x,origin.Y+y)) clipped++; else kept++;
+                    }
+            }
+            Require(clipped==0 && kept>0,"window cuts the builder's overlay where they overlap");
+            using(var bmp=new Bitmap(300,300))
+            using(var g=Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                Point origin=new Point((int)Math.Round(p.X)-150,(int)Math.Round(p.Y)-154);
+                p.ClipToWindow(g,origin);
+                Drawing.Draw(g,p,150,154,(float)p.Scale);
+                for(int y=0;y<300;y++) for(int x=0;x<300;x++)
+                    if(bmp.GetPixel(x,y).A>0 && cover.Bounds.Contains(origin.X+x,origin.Y+y)) loose++;
+            }
+            Require(loose>0,"without the window clip the standing builder would paint over the window");
+            p.Duck=saved;
+            cover.Bounds.Offset(4000,0);
+            room.SyncWindows(new[]{cover});
+            Advance(p,120);
+            Require(p.DuckTarget==0 && p.Duck<.1,"builder rises after clearing the window");
         }
 
         public static void Preview(string encoder)

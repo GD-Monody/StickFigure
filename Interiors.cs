@@ -192,5 +192,21 @@ namespace LittleCoal
                 g.ExcludeClip(cover);
             }
         }
+
+        // Desktop builders stay behind foreground windows while walking to and
+        // working at a desktop site. The window cuts that part of the overlay away.
+        public void ClipBehindWindows(Graphics g,Point origin)
+        {
+            if(!DesktopBuilder) return;
+            double left=X-46*Scale, right=X+46*Scale;
+            foreach(WindowFrame w in Room.Frames)
+            {
+                if(w.Bounds.Right<=left || w.Bounds.Left>=right) continue;
+                if(w.Bounds.Bottom<=Y-112*Scale || w.Bounds.Top>=Y+2*Scale) continue;
+                Rectangle clip=w.Bounds;
+                clip.Offset(-origin.X,-origin.Y);
+                g.ExcludeClip(clip);
+            }
+        }
     }
 }

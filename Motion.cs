@@ -404,6 +404,7 @@ namespace LittleCoal
                 lastMouseY = mouse.Y;
             }
             else stillTime += dt;
+            UpdateDuck(dt);
             if (Action == Act.Held) return;
             if (Action == Act.Climb) { ClimbStep(); return; }
             if (Air) { Fly(dt); return; }

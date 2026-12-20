@@ -54,6 +54,7 @@ namespace LittleCoal
             graphics.Clear(Color.Transparent);
             var saved=graphics.Save();
             pet.ClipToWindow(graphics,pos);
+            pet.ClipBehindWindows(graphics,pos);
             Drawing.Draw(graphics,pet,side/2,(float)Math.Round(154*pet.Scale),(float)pet.Scale);
             graphics.Restore(saved);
             Present(hwnd,pos);

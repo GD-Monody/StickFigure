@@ -148,6 +148,26 @@ namespace LittleCoal
             };
         }
 
+        // Low, forward-leaning crouch for passing under a foreground window.
+        // Pet.Duck blends the normal pose into this one while clearing the edge.
+        static Pose DuckPose(Pet p)
+        {
+            double breath=Sin(p.Time*3.1+p.Member*.7);
+            Pose d=new Pose();
+            d.Hip=new V(0,-29+breath*.4);
+            d.Chest=new V(18,-48+breath*.4);
+            d.Head=new V(29,-56+breath*.35);
+            d.LeftHand=new V(25,-22+breath*.3);
+            d.RightHand=new V(30,-21+breath*.3);
+            d.LeftFoot=new V(-12,-2.75);
+            d.RightFoot=new V(12,-2.75);
+            d.LeftArm=Joint(d.Chest,d.LeftHand,15,-1);
+            d.RightArm=Joint(d.Chest,d.RightHand,15,1);
+            d.LeftKnee=Joint(d.Hip,d.LeftFoot,23,1);
+            d.RightKnee=Joint(d.Hip,d.RightFoot,23,1);
+            return d;
+        }
+
         internal static Pose Sample(Pet p)
         {
             int m=p.Member;
@@ -574,6 +594,7 @@ namespace LittleCoal
                 result=BlendPose(result,stand,invert);
             }
             if(act==Act.Lounge) result=BlendPose(result,LoungePose(p,t),Ease(a/.51));
+            if(p.Duck>.001) result=BlendPose(result,DuckPose(p),p.Duck);
             if(act==Act.Idle && p.RestFacing==p.Facing && p.Time<p.StopUntil)
             {
                 double settle=Ease((p.Time-p.StopAt)/.245);
