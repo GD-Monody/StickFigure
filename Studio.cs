@@ -366,6 +366,7 @@ namespace LittleCoal
         public double Duck, DuckTarget;
         public bool BehindWindow;
         public bool BehindStay;
+        public bool BehindExit;
         public bool DesktopBuilder
         {
             get
@@ -390,8 +391,9 @@ namespace LittleCoal
 
         public void StopActivity()
         {
-            if(!Busy) return;
             BehindStay=false;
+            BehindExit=false;
+            if(!Busy) return;
             bool elevated=Action==Act.Lounge && Y<Area.Bottom-1;
             if(Site!=null)
             {
@@ -506,16 +508,32 @@ namespace LittleCoal
                 }
                 if(under)
                 {
+                    if(BehindExit)
+                    {
+                        // After the farewell wave the pet ducks once more and steps
+                        // back to the front layer in place. It must not depend on
+                        // walking past a window edge: a maximized window can cover
+                        // the whole walking range.
+                        if(enterNeed>want) want=enterNeed;
+                        if(Duck>=enterNeed-.03)
+                        {
+                            BehindStay=false; BehindExit=false; BehindWindow=false;
+                            want=0;
+                        }
+                    }
+                    else
+                    {
                     // Slip into the back layer only once the head is low enough to
                     // clear the window's lower edge. A job that starts under a window
                     // makes the pet duck in place first.
                     if(!BehindWindow && (BehindStay || Duck>=enterNeed-.03)) BehindWindow=true;
                     if(!BehindWindow && enterNeed>want) want=enterNeed;
+                    }
                 }
-                else BehindWindow=false;
-                if(BehindStay && !under) BehindStay=false;
+                else { BehindWindow=false; BehindExit=false; }
+                if(BehindStay && !under) { BehindStay=false; BehindExit=false; }
             }
-            else BehindWindow=false;
+            else { BehindWindow=false; BehindExit=false; }
             // BehindStay is set when the last block is placed and lasts while waving
             // and until the walk out actually passes the window edge. Without it a
             // pet that simply idles under a window would be hidden behind it.
@@ -527,6 +545,7 @@ namespace LittleCoal
         {
             if(Room==null) return false;
             if(Room.Area!=Area || !Room.Visible) { StopActivity(); return false; }
+            if(BehindStay && !Busy && Action==Act.Wave && Age>=duration) BehindExit=true;
             if(HeadingHome && !Room.Sofa) { StopActivity(); return true; }
             if(Site!=null && Site.InWindow && (!InWindow || OnControl || Site.Host!=support.Id || Site.Hidden))
             { StopActivity(); return true; }

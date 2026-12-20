@@ -491,10 +491,9 @@ namespace LittleCoal
                     }
             }
             Require(clipped==0 && kept>0,"waving worker is still clipped behind the window");
-            p.WalkTo(cover.Bounds.Left-80,30);
             double leaveDuck=0;
             bool ducked=false;
-            for(int i=0;i<3000 && p.X>cover.Bounds.Left-60;i++)
+            for(int i=0;i<3000 && p.BehindWindow;i++)
             {
                 Advance(p,1);
                 if(p.BehindWindow)
@@ -503,10 +502,24 @@ namespace LittleCoal
                     if(p.Duck>.4) ducked=true;
                 }
             }
-            Require(ducked,"worker ducks again when walking out from behind the window");
-            Require(!p.BehindWindow,"worker is back in front after passing the window edge");
+            Require(ducked,"worker ducks once more to step out from behind the window");
+            Require(!p.BehindWindow,"worker returns to the front layer after waving");
+            Require(!p.BehindStay,"finished worker no longer claims the back layer");
+            using(var bmp=new Bitmap(300,300))
+            using(var g=Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Transparent);
+                Point origin=new Point((int)Math.Round(p.X)-150,(int)Math.Round(p.Y)-154);
+                p.ClipToWindow(g,origin);
+                p.ClipBehindWindows(g,origin);
+                Drawing.Draw(g,p,150,154,(float)p.Scale);
+                int visible=0;
+                for(int y=0;y<300;y++) for(int x=0;x<300;x++)
+                    if(bmp.GetPixel(x,y).A>0 && cover.Bounds.Contains(origin.X+x,origin.Y+y)) visible++;
+                Require(visible>0,"idle worker draws in front of the window again");
+            }
             Advance(p,120);
-            Require(p.Duck<.05,"duck releases after clearing the window edge");
+            Require(p.Duck<.05,"duck releases after stepping back to the front");
         }
 
         public static void Preview(string encoder)
