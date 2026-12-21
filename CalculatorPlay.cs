@@ -188,7 +188,7 @@ namespace LittleCoal
         internal static bool Current(CalcButton b)
         {
             uint tick;
-            return b!=null && b.Generation==generation && Quiet(b.Host,out tick) && b.Input==tick &&
+            return UiMap.Enabled && b!=null && b.Generation==generation && Quiet(b.Host,out tick) && b.Input==tick &&
                 b.Clear(WindowMap.Snapshot);
         }
         // Called on the shared UI thread. One pet per idle period, team-wide cooldown.

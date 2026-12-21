@@ -161,6 +161,7 @@ namespace LittleCoal
             }
             if(p.Action==Act.Spar || p.Action==Act.Combo) SparEffects(g,p,pose);
             Accessories(g,p,pose);
+            LifeProps(g,p,pose);
             Decor.Tool(g,p,hand2);
             return head;
         }

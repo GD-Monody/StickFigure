@@ -127,6 +127,7 @@ namespace LittleCoal
         static void Main(string[] args)
         {
             UiMap.Enabled=false;
+            if(args.Length==1 && args[0]=="--home") {LifeChecks.Preview();return;}
             using (var tray=Desktop.MakeIcon(true))
             using (var image=tray.ToBitmap())
             {
@@ -180,6 +181,9 @@ namespace LittleCoal
             StudioChecks.Run();
             CreativeChecks.Run();
             SparChecks.Run();
+            LifeChecks.Run();
+            Require(!UiMap.AllowControls("哔哩哔哩") && !UiMap.AllowControls("BiLiBiLi.exe") &&
+                !UiMap.AllowControls(null) && UiMap.AllowControls("CalculatorApp"),"Bilibili is geometry-only before UI Automation");
             if(args.Length==2 && args[1]=="--spar") { SparChecks.Preview(args[0]); return; }
             if (args.Length>0)
             {

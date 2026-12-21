@@ -33,7 +33,7 @@ namespace LittleCoal
             }
         }
         public bool NeedsBackLayer { get { return BehindWindow || DesktopBuilder || WindowLayer; } }
-        public bool Travelling { get { return Partner!=null || destination.Valid || returning || Busy || pendingTrip.Valid || Action==Act.Climb; } }
+        public bool Travelling { get { return LifeBusy || Partner!=null || destination.Valid || returning || Busy || pendingTrip.Valid || Action==Act.Climb; } }
         public bool CanVisit { get { return !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickWindow().Valid; } }
         public bool CanClimb { get { return Member>=0 && !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickSurface(true).Valid; } }
         public double ClimbSpeed { get { return 72*Scale; } }
@@ -104,6 +104,7 @@ namespace LittleCoal
 
         public void SetLedges(Ledge[] visible,WindowFrame[] snapshot=null)
         {
+            PushByWindow(snapshot);
             surfaces=visible;
             frames=snapshot??noWindows;
             if(support.Valid)

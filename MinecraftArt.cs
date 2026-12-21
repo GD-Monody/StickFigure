@@ -36,6 +36,23 @@ namespace LittleCoal
         public static readonly string Source;
         public static bool Ready {get{return Source!=null;}}
         public static Bitmap Get(Block tile) { return cache[tile]; }
+        // The entity atlas is rectangular. Keep it separate from the square
+        // block cache so a missing optional sprite cannot disable construction.
+        internal static Bitmap Minecart, Rail, CartItem, NoteBlock, LampOff, Sword, Bow;
+        static Bitmap Sprite(ZipArchive jar,string path,int width=16,int height=16)
+        {
+            try
+            {
+                var entry=jar.GetEntry("assets/minecraft/textures/"+path+".png");
+                if(entry==null || entry.Length>1024*1024) return null;
+                using(var input=entry.Open())
+                using(var raw=new Bitmap(input))
+                    return raw.Width==width && raw.Height==height ? new Bitmap(raw) : null;
+            }
+            catch(ArgumentException) {return null;}
+            catch(InvalidDataException) {return null;}
+            catch(IOException) {return null;}
+        }
 
         static MinecraftArt()
         {
@@ -84,6 +101,13 @@ namespace LittleCoal
                             }
                         }
                     }
+                    Minecart=Sprite(jar,"entity/minecart/minecart",64,32) ?? Sprite(jar,"entity/minecart",64,32);
+                    Rail=Sprite(jar,"block/rail");
+                    CartItem=Sprite(jar,"item/minecart");
+                    NoteBlock=Sprite(jar,"block/note_block");
+                    LampOff=Sprite(jar,"block/redstone_lamp");
+                    Sword=Sprite(jar,"item/wooden_sword");
+                    Bow=Sprite(jar,"item/bow");
                 }
                 return true;
             }

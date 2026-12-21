@@ -343,7 +343,7 @@ namespace LittleCoal
             if(LowWindowOverDesk()) return null;
             Plot best=null;
             foreach(Plot plot in Plots)
-                if(!plot.Hidden && plot.Worker==null && (manual || Time>=plot.Cooldown) &&
+                if(!plot.Hidden && plot.Worker==null && plot.Guest==null && (manual || Time>=plot.Cooldown) &&
                     (mill ? plot.Plan.Count==0 && Place(plot,true,true) : plot.Occupied || Place(plot,true)) &&
                     (best==null || plot.Plan.Count>0 || (best.Plan.Count==0 && plot.Completed<best.Completed))) best=plot;
             return best;
@@ -353,6 +353,7 @@ namespace LittleCoal
         {
             foreach(Plot plot in AllPlots)
             {
+                if(plot.Guest!=null) plot.Guest.StopActivity();
                 if(plot.Worker!=null) plot.Worker.StopActivity();
                 plot.Plan.Clear();
                 plot.Built.Clear();
@@ -403,6 +404,7 @@ namespace LittleCoal
 
         public void StopActivity()
         {
+            StopLife();
             EndSpar();
             BehindStay=false;
             BehindExit=false;

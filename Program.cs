@@ -35,9 +35,11 @@ namespace LittleCoal
                         scene.Show();
                         sofa.Show();
                         for(int i=0;i<team.Length;i++) team[i]=new Desktop(i,team,room);
+                        using(var house=new HouseWindow(team,room))
                         try
                         {
                             for(int i=0;i<team.Length;i++) if(i!=2) team[i].Show();
+                            if(Array.IndexOf(args,"--home")>=0) team[2].Shown+=delegate {house.Open();};
                             Application.Run(team[2]);
                         }
                         finally

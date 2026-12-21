@@ -172,6 +172,7 @@ namespace LittleCoal
         {
             int m=p.Member;
             Act act=p.Action;
+            if(act==Act.Hobby && m==1) act=Act.Dance;
             if(act==Act.Climb) return WallPose(p,false);
             double a=p.Age, t=p.Time+1.37*m, u=p.Progress;
             bool sleep=act==Act.Sleep, walk=act==Act.Walk, run=walk && p.Running;
@@ -591,6 +592,7 @@ namespace LittleCoal
             if(p.ReachingWall) result=BlendPose(result,WallPose(p,true),Ease((u-.56)/.44));
             if(act==Act.Roll) result=ForwardRoll(p);
             if(act==Act.Spar || act==Act.Combo) result=SparPose(p);
+            LifePose(p,ref result);
             if(act==Act.Handstand)
             {
                 // Plant both hands and swing the legs up, balancing on the arms.

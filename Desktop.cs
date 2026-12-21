@@ -50,11 +50,12 @@ namespace LittleCoal
 
         public void Paint(IntPtr hwnd, Pet pet)
         {
-            Point pos=new Point((int)Math.Round(pet.X)-side/2,(int)Math.Round(pet.Y)-(int)Math.Round(154*pet.Scale));
+            Point pos=new Point((int)Math.Round(pet.X)-side/2,(int)Math.Round(pet.Y+pet.HangOffset)-(int)Math.Round(154*pet.Scale));
             graphics.Clear(Color.Transparent);
             var saved=graphics.Save();
             pet.ClipToWindow(graphics,pos);
             pet.ClipBehindWindows(graphics,pos);
+            pet.ClipLife(graphics,pos);
             Drawing.Draw(graphics,pet,side/2,(float)Math.Round(154*pet.Scale),(float)pet.Scale);
             graphics.Restore(saved);
             Present(hwnd,pos);
@@ -194,6 +195,7 @@ namespace LittleCoal
 
         void ShowPet()
         {
+            if(group && pet.Room.House!=null) pet.Room.House.Return();
             if (!hidden) return;
             hidden=false;
             if(group) {pet.Room.Visible=true;pet.Room.Revision++;}
@@ -206,11 +208,27 @@ namespace LittleCoal
 
         void HidePet()
         {
+            if(group && pet.Room.House!=null) pet.Room.House.Return();
             hidden=true;
             pet.StopActivity();
             if(group && Array.TrueForAll(friends,d=>d.hidden)) {pet.Room.Visible=false;pet.Room.Revision++;}
             timer.Stop();
             Hide();
+        }
+
+        internal bool Available {get{return !down && !hidden && !menu.Visible && !pet.Rest &&
+            !pet.Stay && !pet.Follow && pet.Partner==null && !pet.Air &&
+            pet.Action!=Act.Climb && pet.Action!=Act.Held && !pet.LifeBusy;}}
+        internal void InHouse(bool inside)
+        {
+            if(inside) {timer.Stop(); Hide(); return;}
+            if(hidden) return;
+            last=clock.Elapsed.TotalSeconds;
+            RefreshLedges(true);
+            Show();
+            layer.Paint(Handle,pet);
+            ApplyLayerOrder(true);
+            timer.Start();
         }
 
         void Gather()
@@ -258,8 +276,29 @@ namespace LittleCoal
             var play=(ToolStripMenuItem)groupMenu.Items.Add("计算器小互动（历史或菜单）",null,delegate {
                 CalculatorPlay.Enabled=!CalculatorPlay.Enabled;
             });
-            groupMenu.Opening+=delegate { play.Checked=CalculatorPlay.Enabled; };
+            var scan=(ToolStripMenuItem)groupMenu.Items.Add("探测窗口内部控件",null,delegate {
+                UiMap.Enabled=!UiMap.Enabled;
+            });
+            groupMenu.Opening+=delegate {
+                scan.Checked=UiMap.Enabled;
+                play.Enabled=UiMap.Enabled;
+                play.Checked=UiMap.Enabled && CalculatorPlay.Enabled;
+            };
             Studio room=pet.Room;
+            groupMenu.Items.Add("五色小屋…",null,delegate { room.House.Open(); });
+            var stories=new ToolStripMenuItem("桌面小剧场");
+            groupMenu.Items.Add(stories);
+            for(int i=1;i<HouseWindow.Titles.Length;i++)
+            {
+                int id=i;
+                stories.DropDownItems.Add(HouseWindow.Titles[id],null,delegate {
+                    foreach(var d in friends) d.ShowPet();
+                    room.House.RunOutside(id);
+                });
+            }
+            stories.DropDownItems.Add("回到桌面",null,delegate {room.House.Return();});
+            var daily=(ToolStripMenuItem)groupMenu.Items.Add("日常活动与空闲小剧场",null,delegate {room.Daily=!room.Daily;});
+            groupMenu.Opening+=delegate {daily.Checked=room.Daily;};
             var spar=(ToolStripMenuItem)groupMenu.Items.Add("相遇时偶尔切磋",null,delegate {
                 room.AutoSpar=!room.AutoSpar;
             });
@@ -325,6 +364,20 @@ namespace LittleCoal
             if (group)
             {
                 var leisure=Item("去沙发休息",delegate { pet.Room.Sofa=true; pet.Room.Revision++;pet.VisitStudio(true,true); });
+                Item("五色小屋…",delegate {pet.Room.House.Open();});
+                var activities=new ToolStripMenuItem("日常互动");
+                menu.Items.Add(activities);
+                activities.DropDownItems.Add(pet.HobbyName,null,delegate {pet.Pastime();});
+                activities.DropDownItems.Add("搭鼠标便车",null,delegate {pet.RideMouse();});
+                var hang=activities.DropDownItems.Add("在窗沿荡秋千",null,delegate {pet.Hang();});
+                var visit=activities.DropDownItems.Add("进自己盖的房子",null,delegate {pet.VisitDoor();});
+                var hide=activities.DropDownItems.Add("躲到桌面图标后面",null,delegate {DesktopIcons.Find(this);});
+                activities.DropDownOpening+=delegate {
+                    hang.Enabled=pet.CanHang;
+                    visit.Enabled=pet.NearestDoor()!=null;
+                    hide.Enabled=UiMap.Enabled && pet.FreeToPlay;
+                    activities.DropDownItems[0].Enabled=!pet.Air && pet.Action!=Act.Climb;
+                };
                 var build=Item("去建造",delegate { pet.VisitStudio(false,true); });
                 var mill=Item("建造风车",delegate {
                     RefreshLedges(true);
@@ -513,6 +566,11 @@ namespace LittleCoal
             double now=clock.Elapsed.TotalSeconds;
             double dt=Math.Min(.07,now-last);
             last=now;
+            if(group && leader && pet.Room.House!=null) {
+                pet.Room.House.Schedule();
+                if(pet.Room.House.Showing) return;
+                if(pet.Room.Daily && pet.Room.House.ShouldHide() && pet.FreeToPlay) DesktopIcons.Find(this);
+            }
             if (menu.Visible || (down && !dragging)) return;
             Point mouse=Cursor.Position;
             if (!dragging && now-lastShelf>(pet.OnShelf || pet.InWindow || pet.Air || pet.Travelling ? .04 : .16))

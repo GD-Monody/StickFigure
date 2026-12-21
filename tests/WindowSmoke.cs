@@ -129,6 +129,31 @@ namespace LittleCoal
             }
             Application.EnableVisualStyles();
             CalculatorPlay.Enabled=false;
+            var homeRoom=new Studio(area,1,82);
+            var cast=new Desktop[5];
+            try
+            {
+                for(int i=0;i<5;i++) cast[i]=new Desktop(i,cast,homeRoom);
+                using(var small=new HouseWindow(cast,homeRoom))
+                {
+                    foreach(var actor in cast) actor.Show();
+                    small.Open(); Application.DoEvents();
+                    bool inside=small.Showing && Array.TrueForAll(cast,d=>!d.Visible);
+                    small.WindowState=FormWindowState.Minimized; Application.DoEvents();
+                    bool outside=!small.Showing && Array.TrueForAll(cast,d=>d.Visible);
+                    small.Open(); Application.DoEvents();
+                    bool restored=small.Showing && small.Visible && Array.TrueForAll(cast,d=>!d.Visible);
+                    small.Close(); Application.DoEvents();
+                    bool closed=!small.Showing && !small.Visible && Array.TrueForAll(cast,d=>d.Visible);
+                    small.RunOutside(4); Application.DoEvents();
+                    bool train=small.Outside && Array.TrueForAll(cast,d=>!d.Visible);
+                    small.Return(); Application.DoEvents();
+                    bool passed=inside && outside && restored && closed && train && Array.TrueForAll(cast,d=>d.Visible);
+                    Console.WriteLine("House entry / minimize / restore / close / train: "+passed);
+                    if(!passed) return 1;
+                }
+            }
+            finally { foreach(var actor in cast) if(actor!=null) actor.Dispose(); }
             int x=area.Left+area.Width/6, y=area.Top+area.Height/2,w=area.Width/3;
             int height=area.Height/3;
             double dpi;

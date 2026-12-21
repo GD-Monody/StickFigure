@@ -20,6 +20,7 @@ namespace LittleCoal
 
         sealed class View
         {
+            public int Generation;
             public WindowFrame[] Frames;
             public Rectangle Area;
         }
@@ -35,15 +36,45 @@ namespace LittleCoal
         static View view;
         static Thread worker;
         static long lastScan;
-        internal static bool Enabled=true;
+        static int generation;
+        static volatile bool enabled=true;
+        internal static bool Enabled {
+            get { return enabled; }
+            set { lock(gate) { enabled=value; if(!value) Clear(); } }
+        }
+        static void Clear()
+        {
+            generation++;
+            view=null;
+            latest=new Platform[0];
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr handle,out int pid);
+
+        internal static bool AllowControls(string name)
+        {
+            return !string.IsNullOrWhiteSpace(name) && !name.Contains("哔哩") &&
+                name.IndexOf("bilibili",StringComparison.OrdinalIgnoreCase)<0;
+        }
+        // Never wake Bilibili's accessibility provider, even while it has no title.
+        // Keep its normal frame in WindowMap for occlusion and walking.
+        static bool CanInspect(IntPtr handle)
+        {
+            int pid;
+            if(!Enabled || GetWindowThreadProcessId(handle,out pid)==0 || pid<=0) return false;
+            try {
+                using(var app=Process.GetProcessById(pid)) return AllowControls(app.ProcessName);
+            } catch(Exception) { return false; }
+        }
         internal const int ScanInterval=900;
 
         internal static void Observe(WindowFrame[] frames,Rectangle area)
         {
-            if(frames==null || frames.Length==0) return;
             lock(gate)
             {
-                view=new View { Frames=frames, Area=area };
+                if(!Enabled || frames==null || frames.Length==0) { Clear(); return; }
+                view=new View { Frames=frames, Area=area, Generation=generation };
                 if(worker==null || !worker.IsAlive)
                 {
                     worker=new Thread(Loop);
@@ -65,6 +96,7 @@ namespace LittleCoal
                     if(view!=null && clock.ElapsedMilliseconds-lastScan>=ScanInterval)
                     {
                         current=view;
+                        view=null;
                         lastScan=clock.ElapsedMilliseconds;
                     }
                 }
@@ -84,21 +116,21 @@ namespace LittleCoal
             for(int i=0;i<frames.Length && budget>0;i++)
             {
                 WindowFrame window=frames[i];
-                if(!window.Ready) continue;
+                if(!window.Ready || !CanInspect(window.Id)) continue;
                 if(!window.Bounds.IntersectsWith(current.Area)) continue;
                 if(window.Bounds.Width<120 || window.Bounds.Height<90) continue;
                 budget--;
                 ScanWindow(window,foundPlatforms);
             }
             Platform[] result=foundPlatforms.ToArray();
-            lock(gate) { latest=result; }
+            lock(gate) { if(Enabled && generation==current.Generation) latest=result; }
         }
 
         static void ScanWindow(WindowFrame window,List<Platform> into)
         {
             // A window that is still loading may not answer window messages; walking its
             // automation tree at that moment can stall the application, so wait for it.
-            if(!WindowMap.Responding(window.Id,200)) return;
+            if(!Enabled || !WindowMap.Responding(window.Id,150)) return;
             try
             {
                 AutomationElement root=AutomationElement.FromHandle(window.Id);

@@ -5,7 +5,7 @@ try {
     $compiler = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     $sources = @('Desktop.cs','Motion.cs','Drawing.cs','Five.cs','Kinematics.cs','WindowMap.cs','Roaming.cs','Studio.cs','Decor.cs','Furnishings.cs')
     $sources += 'MinecraftArt.cs','Interiors.cs','UiMap.cs','Roll.cs','Construction.cs','Sofa.cs','Windmill.cs','CalculatorPlay.cs'
-    $sources += 'Sparring.cs'
+    $sources += 'Sparring.cs','Life.cs','House.cs','Episodes.cs','Pastimes.cs'
     $wpf = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\WPF'
     $flags = @('/nologo','/codepage:65001','/optimize+','/win32manifest:app.manifest','/reference:System.Drawing.dll','/reference:System.Windows.Forms.dll','/reference:System.IO.Compression.dll')
     foreach ($assembly in @('UIAutomationClient.dll','UIAutomationTypes.dll','WindowsBase.dll')) {
@@ -25,7 +25,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Window smoke test failed' }
     }
     if ($Check) {
-        & $compiler @flags /out:tests\Check.exe @sources tests\Check.cs tests\MotionChecks.cs tests\WindowChecks.cs tests\StudioChecks.cs tests\InsideChecks.cs tests\UiChecks.cs tests\ClimbChecks.cs tests\CreativeChecks.cs tests\SparChecks.cs
+        & $compiler @flags /out:tests\Check.exe @sources tests\Check.cs tests\MotionChecks.cs tests\WindowChecks.cs tests\StudioChecks.cs tests\InsideChecks.cs tests\UiChecks.cs tests\ClimbChecks.cs tests\CreativeChecks.cs tests\SparChecks.cs tests\LifeChecks.cs
         if ($LASTEXITCODE -ne 0) { throw 'Check build failed' }
         if ($PreviewEncoder) { & .\tests\Check.exe $PreviewEncoder }
         else { & .\tests\Check.exe }

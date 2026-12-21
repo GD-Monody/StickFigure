@@ -14,7 +14,11 @@ namespace LittleCoal
         public static void Tile(Graphics g,Block b,int x,int y,int width)
         {
             if(!MinecraftArt.Ready || b==Block.Air) return;
-            Bitmap texture=MinecraftArt.Get(b);
+            Sprite(g,MinecraftArt.Get(b),x,y,width);
+        }
+        public static void Sprite(Graphics g,Bitmap texture,int x,int y,int width)
+        {
+            if(texture==null) return;
             var state=g.Save();
             g.InterpolationMode=InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode=PixelOffsetMode.Half;
@@ -75,15 +79,25 @@ namespace LittleCoal
                 DrawSite(g,room,site);
                 g.Restore(state);
             }
+            if(room.House!=null) room.House.DrawOutside(g);
         }
 
         static void DrawSite(Graphics g,Studio room,Plot site)
         {
             int size=site.Size;
+            GraphicsState rotor=null;
             var lights=site.Built.FindAll(tile=>tile.Tile==Block.Lamp || tile.Tile==Block.LitLamp);
             // Commit order already matches the painter's order. Each tile is drawn once.
             foreach(Piece tile in site.Built)
             {
+                if(rotor==null && site.Turning && tile.Layer==Plot.Front && tile.Detail=='w')
+                {
+                    rotor=g.Save();
+                    float pivotX=site.Start+8.5f*size,pivotY=site.Floor-10.5f*size;
+                    g.TranslateTransform(pivotX,pivotY);
+                    g.RotateTransform((float)((room.Time*16)%360));
+                    g.TranslateTransform(-pivotX,-pivotY);
+                }
                 int behind=Math.Max(0,site.Anchor-tile.Layer);
                 double bright=behind==0?1.0:behind==1?.80:.62;
                 if(tile.Tile==Block.Lamp || tile.Tile==Block.LitLamp) bright=Math.Max(bright,.96-behind*.05);
@@ -99,9 +113,20 @@ namespace LittleCoal
                     bright=Math.Min(1.18,bright+glow*.5);
                 }
                 int bx=site.Start+tile.Col*size, by=site.Floor-(tile.Row+1)*size;
-                if(tile.Detail!='\0') MillArt.Draw(g,tile,bx,by,size,bright);
+                if(site.Guest!=null && site.Guest.Action==Act.Visit &&
+                    (tile.Tile==Block.Door || tile.Tile==Block.DoorTop) && tile.Col==site.DoorColumn)
+                {
+                    var door=g.Save();
+                    g.FillRectangle(Brushes.SaddleBrown,bx,by,size,size);
+                    g.TranslateTransform(bx,by);
+                    g.ScaleTransform((float)(1-.9*site.Guest.DoorOpen),1);
+                    Lit(g,tile.Tile,0,0,size,bright);
+                    g.Restore(door);
+                }
+                else if(tile.Detail!='\0') MillArt.Draw(g,tile,bx,by,size,bright);
                 else Lit(g,tile.Tile,bx,by,size,bright);
             }
+            if(rotor!=null) g.Restore(rotor);
             Pet p=site.Worker;
             if(p==null || p.Action!=Act.Work || site.Plan.Count==0) return;
             Piece item=site.Plan.Peek();
@@ -198,7 +223,8 @@ namespace LittleCoal
             }
             bool animating=false;
             foreach(Plot site in room.AllPlots)
-                if(site.Worker!=null && site.Worker.Action==Act.Work) { animating=true; break; }
+                if(!site.Hidden && (site.Worker!=null && site.Worker.Action==Act.Work ||
+                    site.Guest!=null && site.Guest.Action==Act.Visit || site.Turning)) { animating=true; break; }
             if(rendered==room.Revision && !animating) return;
             rendered=room.Revision;
             layer.PaintScene(Handle,room);
