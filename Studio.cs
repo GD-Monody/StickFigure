@@ -403,6 +403,7 @@ namespace LittleCoal
 
         public void StopActivity()
         {
+            EndSpar();
             BehindStay=false;
             BehindExit=false;
             if(!Busy) return;

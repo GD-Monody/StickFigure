@@ -57,8 +57,57 @@ namespace LittleCoal
             p.Release(0,0);
             Advance(p,ticks,frames,platforms);
         }
+        static void CheckCalculator()
+        {
+            const string family="Microsoft.WindowsCalculator_8wekyb3d8bbwe";
+            Check(CalculatorPlay.Allowed(family,"HistoryButton") && CalculatorPlay.Allowed(family,"TogglePaneButton"),
+                "calculator history and menu allowed");
+            Check(!CalculatorPlay.Allowed("other","HistoryButton") && !CalculatorPlay.Allowed(family,"clearButton") &&
+                !CalculatorPlay.Allowed(family,"num1Button") && !CalculatorPlay.Allowed(family,"Close"),
+                "reject other apps, clear, digits and close");
+            Check(!CalculatorPlay.Idle(7999,0) && CalculatorPlay.Idle(8000,0) &&
+                !CalculatorPlay.Idle(60000,0) && CalculatorPlay.Idle(5000,uint.MaxValue-4000),
+                "calculator idle interval including tick rollover");
+            var host=Frame(38,0,0,1200,800);
+            var b=new CalcButton { Host=host.Id, Bounds=new Rectangle(6,57,60,54), Key="a", Id="TogglePaneButton" };
+            var cover=Frame(39,25,60,90,100);
+            Check(b.Clear(new[]{host,cover}) && !b.Clear(new[]{cover,host}) && !b.Clear(new[]{cover}),
+                "cancel covered or missing calculator");
+            host.Ready=false;
+            Check(!b.Clear(new[]{host}),"ignore calculator until settled");
+            var changed=new CalcButton { Host=b.Host,Bounds=b.Bounds,Key=b.Key,Id=b.Id };
+            Check(b.Matches(changed),"match unchanged button");
+            changed.Input++;
+            Check(!b.Matches(changed),"fresh input cancels pending press");
+            changed.Input=0;
+            changed.Bounds.Offset(1,0);
+            Check(!b.Matches(changed),"moving control cancels pending press");
+            changed.Bounds=b.Bounds;
+            changed.Key="b";
+            Check(!b.Matches(changed),"replaced control cancels pending press");
+            foreach(double scale in new[]{.75,1,1.5,2.0})
+                for(int i=0;i<5;i++)
+                {
+                    var p=new Pet(area,scale,75+i,i);
+                    p.Command(Act.Idle);
+                    b.Bounds=new Rectangle(i%2==0?6:1134,72,60,54);
+                    p.Stay=true;
+                    if(p.JumpToButton(b)) throw new Exception("stay interrupted");
+                    p.Stay=false;
+                    if(!p.JumpToButton(b) || !p.Air || !p.WindowLayer) throw new Exception("no button jump");
+                    p.Age=p.Time=5;
+                    p.PositionButtonJump();
+                    V finger=Drawing.Sample(p).RightHand;
+                    if(Math.Abs(p.X+p.Facing*scale*finger.X-b.Center.X)>.001 ||
+                       Math.Abs(p.Y+scale*finger.Y-b.Center.Y)>.001) throw new Exception("missed button");
+                    p.Grab();
+                    if(p.Action!=Act.Held) throw new Exception("cannot stop button jump");
+                }
+            Check(true,"five pets reach button center at four scales and can be interrupted");
+        }
         public static void Run()
         {
+            CheckCalculator();
             // 1) pure projection: filtering, culling by front windows, splitting
             WindowFrame host=Frame(11,100,200,700,480,true);
             WindowFrame front=Frame(12,150,200,120,90,true);

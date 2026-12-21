@@ -255,7 +255,15 @@ namespace LittleCoal
                 foreach(Desktop d in friends) d.pet.Explore=enable;
             }) as ToolStripMenuItem;
             groupMenu.Opening+=delegate { travel.Checked=Array.TrueForAll(friends,d=>d.pet.Explore); };
+            var play=(ToolStripMenuItem)groupMenu.Items.Add("计算器小互动（历史或菜单）",null,delegate {
+                CalculatorPlay.Enabled=!CalculatorPlay.Enabled;
+            });
+            groupMenu.Opening+=delegate { play.Checked=CalculatorPlay.Enabled; };
             Studio room=pet.Room;
+            var spar=(ToolStripMenuItem)groupMenu.Items.Add("相遇时偶尔切磋",null,delegate {
+                room.AutoSpar=!room.AutoSpar;
+            });
+            groupMenu.Opening+=delegate { spar.Checked=room.AutoSpar; };
             var sofa=(ToolStripMenuItem)groupMenu.Items.Add("显示沙发",null,delegate {
                 room.Sofa=!room.Sofa;
                 room.Revision++;
@@ -336,6 +344,26 @@ namespace LittleCoal
                     build.Enabled=leisure.Enabled && pet.Room.Free(true)!=null;
                     build.Text=!MinecraftArt.Ready?"未找到本机 MC 材质":build.Enabled?"去建造":pet.Room.LowWindowOverDesk()?"窗口离底部太近，猫不下腰，暂不建造":"暂无空闲建筑位置";
                 };
+                var challenge=new ToolStripMenuItem("找伙伴切磋");
+                for(int i=0;i<friends.Length;i++)
+                {
+                    int index=i;
+                    if(index==pet.Member) continue;
+                    var match=(ToolStripMenuItem)challenge.DropDownItems.Add(Pet.Names[index],null,delegate {
+                        var friend=friends[index];
+                        if(!friend.hidden && !friend.down) pet.StartSpar(friend.pet);
+                    });
+                    challenge.DropDownOpening+=delegate {
+                        var friend=friends[index];
+                        match.Enabled=friend!=null && !friend.hidden && !friend.down && pet.CanSpar(friend.pet);
+                    };
+                }
+                menu.Items.Add(challenge);
+                var finish=Item("结束切磋",pet.EndSpar);
+                menu.Opening+=delegate {
+                    challenge.Visible=pet.Partner==null;
+                    finish.Visible=pet.Partner!=null;
+                };
                 var actions=new ToolStripMenuItem("更多动作");
                 actions.DropDownItems.Add("悠闲散步",null,delegate {pet.Stroll(.69);});
                 actions.DropDownItems.Add("快步走",null,delegate {pet.Stroll(1.34);});
@@ -354,6 +382,7 @@ namespace LittleCoal
                 actions.DropDownItems.Add("指一指",null,delegate {pet.Command(Act.Point);});
                 actions.DropDownItems.Add("打一套拳",null,delegate {pet.Command(Act.ShadowBox);});
                 actions.DropDownItems.Add("踢一脚",null,delegate {pet.Command(Act.Kick);});
+                actions.DropDownItems.Add("拳腿连招",null,delegate {pet.Command(Act.Combo);});
                 actions.DropDownItems.Add("原地踏步",null,delegate {pet.Command(Act.March);});
                 actions.DropDownItems.Add("侧手翻",null,delegate {pet.Command(Act.Cartwheel);});
                 actions.DropDownItems.Add("前滚翻",null,delegate {pet.Command(Act.Roll);});
@@ -490,6 +519,7 @@ namespace LittleCoal
             {
                 lastShelf=now;
                 RefreshLedges(false);
+                if(group) CalculatorPlay.TryPlay(pet);
             }
             if (dragging && now-lastMove>.08) pet.VX=pet.VY=0;
             while (dt>0)

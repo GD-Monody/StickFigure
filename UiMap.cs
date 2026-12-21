@@ -7,8 +7,7 @@ using System.Windows.Automation;
 
 namespace LittleCoal
 {
-    // Reads only control type, runtime id and on-screen rectangle through UI Automation
-    // on a worker thread. It never reads control values, invokes controls or sends input.
+    // Scan geometry on a worker thread. Only CalculatorPlay can invoke a control.
     // The top edge of each visible control becomes a small ledge pets can climb onto.
     static class UiMap
     {
@@ -104,6 +103,7 @@ namespace LittleCoal
             {
                 AutomationElement root=AutomationElement.FromHandle(window.Id);
                 if(root==null) return;
+                try { CalculatorPlay.Observe(window.Id,root); } catch(Exception) { }
                 var tests=new Condition[kinds.Length];
                 for(int i=0;i<kinds.Length;i++)
                     tests[i]=new PropertyCondition(AutomationElement.ControlTypeProperty,kinds[i]);

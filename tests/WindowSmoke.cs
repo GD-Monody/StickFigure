@@ -50,6 +50,10 @@ namespace LittleCoal
                 int phase=int.Parse(args[2]);
                 double scale;
                 using(Graphics g=Graphics.FromHwnd(IntPtr.Zero)) scale=g.DpiX/96;
+                // Each inspection runs in a new process. Observe once before
+                // waiting for WindowMap's new-window settling interval.
+                WindowMap.RefreshFrames(true);
+                System.Threading.Thread.Sleep(WindowMap.SettleMs+60);
                 Ledge[] scene=WindowMap.Capture(area,scale,true);
                 var back=Array.FindAll(scene,s=>s.Id==a);
                 var front=Array.FindAll(scene,s=>s.Id==b);
@@ -124,14 +128,16 @@ namespace LittleCoal
                 return ok ? 0:1;
             }
             Application.EnableVisualStyles();
+            CalculatorPlay.Enabled=false;
             int x=area.Left+area.Width/6, y=area.Top+area.Height/2,w=area.Width/3;
             int height=area.Height/3;
             double dpi;
             using(Graphics g=Graphics.FromHwnd(IntPtr.Zero)) dpi=g.DpiX/96;
             var studio=new Studio(area,dpi,123);
             studio.MoveSofa(x,area.Top+180*dpi);
-            var team=new Desktop[1];
+            var team=new Desktop[2];
             using(var rider=new Desktop(0,team,studio))
+            using(var rival=new Desktop(1,team,studio))
             using(var seat=new SofaWindow(studio,team))
             using(var a=new Stage(new Rectangle(x,y,w,height),"A"))
             using(var b=new Stage(new Rectangle(x+w+50,y-90,w/2,height),"B"))
@@ -139,10 +145,22 @@ namespace LittleCoal
             {
                 int phase=0;
                 team[0]=rider;
-                bool ok=true;
+                team[1]=rival;
+                bool ok=true,paired=false;
+                var round=new Stopwatch();
                 timer.Interval=440;
                 timer.Tick+=delegate {
                     timer.Stop();
+                    if(phase==3)
+                    {
+                        paired|=rider.pet.Action==Act.Spar && rival.pet.Action==Act.Spar && rider.pet.RoundTime>4.1;
+                        if(rider.pet.Partner!=null && round.Elapsed.TotalSeconds<12) { timer.Start(); return; }
+                        bool finished=paired && rider.pet.Partner==null && rival.pet.Partner==null;
+                        Console.WriteLine("Live two-window sparring and release: "+finished);
+                        ok&=finished;
+                        a.Close();
+                        return;
+                    }
                     bool hit=WindowFromPoint(new Point(studio.Couch+(int)(170*dpi),studio.CouchY-(int)(46*dpi)))==seat.Handle;
                     bool corner=WindowFromPoint(studio.SofaRect.Location)==seat.Handle;
                     Console.WriteLine("Seat phase {0}: upholstery {1}, corner {2}",phase,hit,corner);
@@ -175,7 +193,15 @@ namespace LittleCoal
                         ok&=follows;
                         b.Hide(); studio.Sofa=false;
                     }
-                    else { a.Close(); return; }
+                    else {
+                        rival.Show();
+                        studio.Auto=false;
+                        rider.pet.Area=rival.pet.Area=area;
+                        rider.pet.Home(); rival.pet.Home();
+                        ok&=rider.pet.StartSpar(rival.pet);
+                        round.Start();
+                        timer.Interval=100;
+                    }
                     phase++;
                     timer.Start();
                 };

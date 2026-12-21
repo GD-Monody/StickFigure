@@ -179,6 +179,8 @@ namespace LittleCoal
             ClimbChecks.Run();
             StudioChecks.Run();
             CreativeChecks.Run();
+            SparChecks.Run();
+            if(args.Length==2 && args[1]=="--spar") { SparChecks.Preview(args[0]); return; }
             if (args.Length>0)
             {
                 try { MotionChecks.Preview(args[0]); WindowChecks.Preview(args[0]); StudioChecks.Preview(args[0]); InsideChecks.Preview(args[0]); ClimbChecks.Preview(args[0]); CreativeChecks.Preview(args[0]); }

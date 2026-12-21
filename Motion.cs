@@ -4,7 +4,7 @@ using System.Drawing;
 namespace LittleCoal
 {
     enum Act { Idle, Walk, Wave, Reach, Sit, Sleep, Snack, Jump, Flip, Fall, Held, Land, Lineup, HighFive, Windup, Stretch, Perch, Lounge, Work, Look, BalancePose, Yawn, Think, Dance, Clap,
-        Bow, Salute, Scratch, Cheer, Point, ShadowBox, Kick, March, Cartwheel, Roll, Handstand, Climb, LookUp }
+        Bow, Salute, Scratch, Cheer, Point, ShadowBox, Kick, March, Cartwheel, Roll, Handstand, Climb, LookUp, PressButton, Spar, Combo }
 
     // Positions and velocities are in desktop pixels. The rig uses scale-independent units.
     sealed partial class Pet
@@ -43,7 +43,7 @@ namespace LittleCoal
         double target, duration, nextGreeting, nextJump, stillTime, lastMouseX, lastMouseY;
         public double Left { get { return Area.Left + 36 * Scale; } }
         public double Right { get { return Area.Right - 36 * Scale; } }
-        public bool Air { get { return Action == Act.Jump || Action == Act.Fall || Action == Act.Flip; } }
+        public bool Air { get { return Action == Act.Jump || Action == Act.Fall || Action == Act.Flip || Action==Act.PressButton; } }
 
         public Pet(Rectangle area, double scale, int seed, int member = -1)
         {
@@ -157,7 +157,7 @@ namespace LittleCoal
         public void Command(Act action)
         {
             if (Action == Act.Held) return;
-            if (Action == Act.Climb) Drop();
+            if (Action==Act.PressButton || Action==Act.Climb) Drop();
             StopActivity();
             Rest = action == Act.Sleep;
             if (Air)
@@ -205,6 +205,7 @@ namespace LittleCoal
                 case Act.Point: return 2.2;
                 case Act.ShadowBox: return 2.8;
                 case Act.Kick: return 2.0;
+                case Act.Combo: return 5.05;
                 case Act.March: return 3.4;
                 case Act.Cartwheel: return 1.3;
                 case Act.Roll: return 1.38;
@@ -271,6 +272,9 @@ namespace LittleCoal
                 Time<greetAfter || other.Time<other.greetAfter || d<46 ||
                 !(Action==Act.Walk || Action==Act.Idle) || !(other.Action==Act.Walk || other.Action==Act.Idle) ||
                 (VX-other.VX)*side<=0) return;
+            if(Room!=null && Room==other.Room && Room.AutoSpar && Room.Time>=Room.NextSpar &&
+                !support.Valid && !BehindWindow && !other.BehindWindow && random.Next(3)==0 &&
+                StartSpar(other)) return;
             Face(side);
             other.Face(-side);
             double gap=Math.Abs(other.X-X);
@@ -408,6 +412,7 @@ namespace LittleCoal
             else stillTime += dt;
             UpdateDuck(dt);
             if (Action == Act.Held) return;
+            if (Action == Act.PressButton) { StepButton(); return; }
             if (Action == Act.Climb) { ClimbStep(); return; }
             if (Air) { Fly(dt); return; }
             X = Limit(X, Left, Right);
@@ -446,7 +451,8 @@ namespace LittleCoal
                     return;
                 }
             }
-            if (StudioStep()) return;
+            if (Partner!=null && SparStep(dt)) return;
+            if (Partner==null && StudioStep()) return;
             if (Action == Act.HighFive && Age>=duration)
             {
                 WalkTo(X-Facing*Scale*165,2);

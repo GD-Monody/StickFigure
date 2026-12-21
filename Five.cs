@@ -159,6 +159,7 @@ namespace LittleCoal
                 for(int i=-1;i<=1;i++)
                     Line(g,Yellow,2.1,hand2+new V(i*5,-5),hand2+new V(i*9,-11));
             }
+            if(p.Action==Act.Spar || p.Action==Act.Combo) SparEffects(g,p,pose);
             Accessories(g,p,pose);
             Decor.Tool(g,p,hand2);
             return head;

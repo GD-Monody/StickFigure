@@ -27,13 +27,13 @@ namespace LittleCoal
         // of that layer, so it hides them instead of being covered by them.
         public bool WindowLayer {
             get {
-                if(InWindow || OnShelf || Action==Act.Climb) return true;
+                if(InWindow || OnShelf || Action==Act.Climb || Action==Act.PressButton) return true;
                 if(Air) return destination.Valid || support.Inside;
                 return false;
             }
         }
         public bool NeedsBackLayer { get { return BehindWindow || DesktopBuilder || WindowLayer; } }
-        public bool Travelling { get { return destination.Valid || returning || Busy || pendingTrip.Valid || Action==Act.Climb; } }
+        public bool Travelling { get { return Partner!=null || destination.Valid || returning || Busy || pendingTrip.Valid || Action==Act.Climb; } }
         public bool CanVisit { get { return !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickWindow().Valid; } }
         public bool CanClimb { get { return Member>=0 && !Air && Action!=Act.Held && Action!=Act.Climb && Action!=Act.Windup && PickSurface(true).Valid; } }
         public double ClimbSpeed { get { return 72*Scale; } }

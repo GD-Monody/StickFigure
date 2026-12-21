@@ -590,6 +590,7 @@ namespace LittleCoal
             };
             if(p.ReachingWall) result=BlendPose(result,WallPose(p,true),Ease((u-.56)/.44));
             if(act==Act.Roll) result=ForwardRoll(p);
+            if(act==Act.Spar || act==Act.Combo) result=SparPose(p);
             if(act==Act.Handstand)
             {
                 // Plant both hands and swing the legs up, balancing on the arms.
@@ -650,6 +651,22 @@ namespace LittleCoal
                 result=BlendPose(result,folded,ponder);
             }
             if(act==Act.Lounge) result=BlendPose(result,LoungePose(p,t),Ease(a/.51));
+            if(act==Act.PressButton)
+            {
+                double crouch=Beat(a,0,.15,.2,.36);
+                double lift=Ease((a-.2)/.22), reach=Ease((u-.62)/.32);
+                V pelvis=new V(-4*crouch,-46+13*crouch);
+                V shoulder=pelvis+new V(3+9*crouch+6*lift,-27+5*crouch);
+                V hand=Mix(shoulder+new V(18,-18),new V(Pet.TapReach,-Pet.TapHeight),reach);
+                V trailing=shoulder+new V(-18-7*lift,19-6*lift);
+                V left=new V(-12-9*lift,-3-9*lift),right=new V(11+3*lift,-3-21*lift);
+                result=new Pose {
+                    Hip=pelvis,Chest=shoulder,Head=shoulder+new V(3+3*crouch,m==2?-14:-11),
+                    LeftHand=trailing,RightHand=hand,LeftArm=Joint(shoulder,trailing,15,-1),
+                    RightArm=Joint(shoulder,hand,15,-1),LeftFoot=left,RightFoot=right,
+                    LeftKnee=Joint(pelvis,left,23,1),RightKnee=Joint(pelvis,right,23,1)
+                };
+            }
             if(p.Duck>.001)
             {
                 Pose duck=DuckPose(p);
