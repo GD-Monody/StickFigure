@@ -89,7 +89,7 @@ namespace LittleCoal
         readonly Layer layer;
         readonly Desktop[] team;
         readonly Stopwatch elapsed=Stopwatch.StartNew();
-        readonly ContextMenuStrip menu=new ContextMenuStrip();
+        readonly PetMenu menu=new PetMenu();
         readonly Timer timer=new Timer();
         internal static IntPtr HandleForPets;
         Point grab;
@@ -162,7 +162,6 @@ namespace LittleCoal
         }
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            if(e.Button==MouseButtons.Right) { menu.Show(Cursor.Position); return; }
             if(e.Button!=MouseButtons.Left) return;
             BeginDrag(Cursor.Position);
         }
@@ -187,6 +186,7 @@ namespace LittleCoal
         protected override void OnMouseUp(MouseEventArgs e)
         {
             if(e.Button==MouseButtons.Left) EndDrag();
+            if(e.Button==MouseButtons.Right && !dragging) menu.Popup(this,Cursor.Position);
         }
         internal void EndDrag()
         {

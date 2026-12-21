@@ -127,8 +127,6 @@ namespace LittleCoal
                     g.RotateTransform((float)(360*Ease((u-.06)/.86)));
                     g.TranslateTransform(0,52);
                 }
-                else if (!pet.Air && act!=Act.Held && act!=Act.Climb && act!=Act.Ride && act!=Act.Hang)
-                    Oval(g,Color.FromArgb(43,15,20,35),new V(0,-1.7),25+sit*5,2.8);
                 head=DrawMember(g,pet,ref snack);
             }
             else
@@ -188,10 +186,6 @@ namespace LittleCoal
                         g.RotateTransform((float)(360*Ease(a/pet.SpinDuration)));
                         g.TranslateTransform(0,44);
                     }
-                }
-                else if (act != Act.Held)
-                {
-                    Oval(g,Color.FromArgb(43,15,20,35),new V(0,-1.7),25+sit*5,2.8);
                 }
 
                 head = shoulder+new V(1.4+pet.GazeX*pet.Facing*2+sit*(asleep?8:0),-17.3+pet.GazeY*1.4+sit*(asleep?4:0));

@@ -11,10 +11,41 @@ namespace LittleCoal
     {
         static Color C(int rgb) {return Color.FromArgb(255,(rgb>>16)&255,(rgb>>8)&255,rgb&255);}
 
+        internal static void Minecart(Graphics g,int center,int bottom)
+        {
+            Bitmap atlas=MinecraftArt.Minecart;
+            if(atlas==null) {Decor.Sprite(g,MinecraftArt.CartItem,center-48,bottom-90,96); return;}
+            // The 16x8x2 wall unwraps as end, inside, end, outside.
+            // The long exterior face starts at u=20, not u=2.
+            var save=g.Save();
+            g.InterpolationMode=InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
+            int x=center-50, y=bottom-50;
+            g.DrawImage(atlas,new Rectangle(x,y,10,40),0,2,2,8,GraphicsUnit.Pixel);
+            g.DrawImage(atlas,new Rectangle(x+10,y,80,40),20,2,16,8,GraphicsUnit.Pixel);
+            g.DrawImage(atlas,new Rectangle(x+90,y,10,40),18,2,2,8,GraphicsUnit.Pixel);
+            g.DrawImage(atlas,new Rectangle(x,y+40,100,10),2,10,20,2,GraphicsUnit.Pixel);
+            g.Restore(save);
+        }
+
         public static void Tile(Graphics g,Block b,int x,int y,int width)
         {
             if(!MinecraftArt.Ready || b==Block.Air) return;
             Sprite(g,MinecraftArt.Get(b),x,y,width);
+        }
+        internal static void Tinted(Graphics g,Bitmap texture,int x,int y,int width,Color color)
+        {
+            if(texture==null) return;
+            var state=g.Save();
+            g.InterpolationMode=InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
+            using(var colors=new ImageAttributes())
+            {
+                colors.SetColorMatrix(new ColorMatrix {Matrix00=color.R/255f,Matrix11=color.G/255f,
+                    Matrix22=color.B/255f,Matrix33=color.A/255f});
+                g.DrawImage(texture,new Rectangle(x,y,width,width),0,0,texture.Width,texture.Height,GraphicsUnit.Pixel,colors);
+            }
+            g.Restore(state);
         }
         public static void Sprite(Graphics g,Bitmap texture,int x,int y,int width)
         {
@@ -79,7 +110,6 @@ namespace LittleCoal
                 DrawSite(g,room,site);
                 g.Restore(state);
             }
-            if(room.House!=null) room.House.DrawOutside(g);
         }
 
         static void DrawSite(Graphics g,Studio room,Plot site)

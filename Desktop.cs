@@ -8,6 +8,65 @@ using System.Windows.Forms;
 
 namespace LittleCoal
 {
+    // Layered windows use WS_EX_NOACTIVATE. A screen-position-only popup
+    // otherwise has no active owner to notify when another app gets the click.
+    sealed class PetMenu : ContextMenuStrip
+    {
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int button);
+        readonly Timer monitor=new Timer {Interval=16};
+        IntPtr foreground;
+        static PetMenu current;
+
+        internal PetMenu()
+        {
+            AutoClose=true;
+            monitor.Tick+=delegate {
+                IntPtr active=GetForegroundWindow();
+                bool click=GetAsyncKeyState(1)<0 || GetAsyncKeyState(2)<0 || GetAsyncKeyState(4)<0;
+                CheckOutside(Cursor.Position,click,active!=IntPtr.Zero && active!=foreground);
+            };
+        }
+        internal void Popup(Control owner,Point point)
+        {
+            if(current!=null && current.Visible) current.Close();
+            SetForegroundWindow(owner.Handle);
+            Show(owner,owner.PointToClient(point));
+            if(!Visible) return;
+            current=this;
+            foreground=GetForegroundWindow();
+            monitor.Start();
+        }
+        static bool ContainsPoint(ToolStripDropDown strip,Point p)
+        {
+            if(strip.Bounds.Contains(p)) return true;
+            foreach(ToolStripItem item in strip.Items)
+            {
+                var sub=item as ToolStripDropDownItem;
+                if(sub!=null && sub.HasDropDownItems && sub.DropDown.Visible && ContainsPoint(sub.DropDown,p)) return true;
+            }
+            return false;
+        }
+        internal void CheckOutside(Point point,bool pressed,bool lostFocus)
+        {
+            if(Visible && (lostFocus || pressed && !ContainsPoint(this,point)))
+                Close(lostFocus?ToolStripDropDownCloseReason.AppFocusChange:ToolStripDropDownCloseReason.AppClicked);
+        }
+        protected override void OnClosed(ToolStripDropDownClosedEventArgs e)
+        {
+            monitor.Stop();
+            if(current==this) current=null;
+            base.OnClosed(e);
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if(current==this) current=null;
+            if(disposing) monitor.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
     // A top-down premultiplied-alpha bitmap shared by GDI+ and the layered window.
     sealed class Layer : IDisposable
     {
@@ -106,7 +165,7 @@ namespace LittleCoal
         readonly Timer timer = new Timer();
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly NotifyIcon tray = new NotifyIcon();
-        readonly ContextMenuStrip menu = new ContextMenuStrip();
+        readonly PetMenu menu = new PetMenu();
         internal readonly Pet pet;
         readonly Desktop[] friends;
         readonly bool leader;
@@ -195,7 +254,7 @@ namespace LittleCoal
 
         void ShowPet()
         {
-            if(group && pet.Room.House!=null) pet.Room.House.Return();
+            if(group && pet.Room.House!=null) pet.Room.House.ReturnMember(pet.Member);
             if (!hidden) return;
             hidden=false;
             if(group) {pet.Room.Visible=true;pet.Room.Revision++;}
@@ -208,7 +267,7 @@ namespace LittleCoal
 
         void HidePet()
         {
-            if(group && pet.Room.House!=null) pet.Room.House.Return();
+            if(group && pet.Room.House!=null) pet.Room.House.ReturnMember(pet.Member);
             hidden=true;
             pet.StopActivity();
             if(group && Array.TrueForAll(friends,d=>d.hidden)) {pet.Room.Visible=false;pet.Room.Revision++;}
@@ -216,12 +275,13 @@ namespace LittleCoal
             Hide();
         }
 
-        internal bool Available {get{return !down && !hidden && !menu.Visible && !pet.Rest &&
-            !pet.Stay && !pet.Follow && pet.Partner==null && !pet.Air &&
-            pet.Action!=Act.Climb && pet.Action!=Act.Held && !pet.LifeBusy;}}
+        internal bool Available {get{return Visible && !down && !hidden && !menu.Visible && pet.FreeToPlay;}}
         internal void InHouse(bool inside)
         {
+            pet.StairPosition=null;
+            pet.Grab();
             if(inside) {timer.Stop(); Hide(); return;}
+            pet.Release(0,0);
             if(hidden) return;
             last=clock.Elapsed.TotalSeconds;
             RefreshLedges(true);
@@ -286,18 +346,7 @@ namespace LittleCoal
             };
             Studio room=pet.Room;
             groupMenu.Items.Add("五色小屋…",null,delegate { room.House.Open(); });
-            var stories=new ToolStripMenuItem("桌面小剧场");
-            groupMenu.Items.Add(stories);
-            for(int i=1;i<HouseWindow.Titles.Length;i++)
-            {
-                int id=i;
-                stories.DropDownItems.Add(HouseWindow.Titles[id],null,delegate {
-                    foreach(var d in friends) d.ShowPet();
-                    room.House.RunOutside(id);
-                });
-            }
-            stories.DropDownItems.Add("回到桌面",null,delegate {room.House.Return();});
-            var daily=(ToolStripMenuItem)groupMenu.Items.Add("日常活动与空闲小剧场",null,delegate {room.Daily=!room.Daily;});
+            var daily=(ToolStripMenuItem)groupMenu.Items.Add("日常活动与自主进屋",null,delegate {room.Daily=!room.Daily;});
             groupMenu.Opening+=delegate {daily.Checked=room.Daily;};
             var spar=(ToolStripMenuItem)groupMenu.Items.Add("相遇时偶尔切磋",null,delegate {
                 room.AutoSpar=!room.AutoSpar;
@@ -364,7 +413,7 @@ namespace LittleCoal
             if (group)
             {
                 var leisure=Item("去沙发休息",delegate { pet.Room.Sofa=true; pet.Room.Revision++;pet.VisitStudio(true,true); });
-                Item("五色小屋…",delegate {pet.Room.House.Open();});
+                Item("进五色小屋",delegate {pet.Room.House.Open();pet.Room.House.Admit(pet.Member);});
                 var activities=new ToolStripMenuItem("日常互动");
                 menu.Items.Add(activities);
                 activities.DropDownItems.Add(pet.HobbyName,null,delegate {pet.Pastime();});
@@ -404,11 +453,11 @@ namespace LittleCoal
                     if(index==pet.Member) continue;
                     var match=(ToolStripMenuItem)challenge.DropDownItems.Add(Pet.Names[index],null,delegate {
                         var friend=friends[index];
-                        if(!friend.hidden && !friend.down) pet.StartSpar(friend.pet);
+                        if(friend.Visible && !friend.hidden && !friend.down) pet.StartSpar(friend.pet);
                     });
                     challenge.DropDownOpening+=delegate {
                         var friend=friends[index];
-                        match.Enabled=friend!=null && !friend.hidden && !friend.down && pet.CanSpar(friend.pet);
+                        match.Enabled=friend!=null && friend.Visible && !friend.hidden && !friend.down && pet.CanSpar(friend.pet);
                     };
                 }
                 menu.Items.Add(challenge);
@@ -513,9 +562,9 @@ namespace LittleCoal
 
         void Recall()
         {
+            ShowPet();
             pet.Area=Screen.FromPoint(Cursor.Position).WorkingArea;
             pet.Home();
-            ShowPet();
         }
 
         void Mode(bool follow,bool stay)
@@ -568,7 +617,6 @@ namespace LittleCoal
             last=now;
             if(group && leader && pet.Room.House!=null) {
                 pet.Room.House.Schedule();
-                if(pet.Room.House.Showing) return;
                 if(pet.Room.Daily && pet.Room.House.ShouldHide() && pet.FreeToPlay) DesktopIcons.Find(this);
             }
             if (menu.Visible || (down && !dragging)) return;
@@ -584,11 +632,12 @@ namespace LittleCoal
             {
                 double step = Math.Min(dt,.01);
                 pet.Step(step,mouse);
+                if(!Visible) return;
                 dt-=step;
             }
             if (group && !dragging)
                 foreach (Desktop d in friends)
-                    if (d!=this && !d.hidden && !d.down && !d.menu.Visible) pet.Meet(d.pet);
+                    if (d!=this && d.Visible && !d.hidden && !d.down && !d.menu.Visible) pet.Meet(d.pet);
             ApplyLayerOrder();
             layer.Paint(Handle,pet);
             int interval=pet.Age<.5 || pet.Time<pet.BlendStart+pet.BlendTime ? 15 :
@@ -648,7 +697,7 @@ namespace LittleCoal
                 Capture=false;
             }
             else if (e.Button==MouseButtons.Right && !down)
-                menu.Show(Cursor.Position);
+                menu.Popup(this,Cursor.Position);
         }
 
         protected override void OnMouseCaptureChanged(EventArgs e)

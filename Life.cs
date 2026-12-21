@@ -30,8 +30,6 @@ namespace LittleCoal
         static readonly string[] hobbies={"逗小猪和猫","敲音符盒","画一幅会消失的画","用下界疣酿药","接通红石灯"};
         public string HobbyName { get { return hobbies[Member]; } }
         double nextLife=20;
-        internal double StageClock;
-        internal V? Grip;
         internal void DailyAction(Act act)
         {
             Command(act);
@@ -41,7 +39,7 @@ namespace LittleCoal
         Rectangle icon;
         IntPtr iconView;
         bool hiding;
-        public bool LifeBusy { get { return Action==Act.Ride || Action==Act.Hang || Action==Act.Hobby ||
+        public bool LifeBusy { get { return GoingInside || Action==Act.Ride || Action==Act.Hang || Action==Act.Hobby ||
             Action==Act.Visit || visiting!=null || hiding; } }
         public double HangOffset { get { return Action==Act.Hang ? 104*Scale : 0; } }
         internal bool FreeToPlay { get { return Member>=0 && !Travelling && !Stay && !Rest && !Follow &&
@@ -49,6 +47,7 @@ namespace LittleCoal
 
         void StopLife()
         {
+            CancelEntry();
             if(visiting!=null) { visiting.Guest=null; visiting=null; Room.Revision++; }
             hiding=false;
             if(Action==Act.Ride) Drop();
@@ -137,6 +136,7 @@ namespace LittleCoal
         bool LifeStep(Point mouse)
         {
             if(Member<0) return false;
+            if(GoingInside && EntryStep()) return true;
             if(Action==Act.Ride)
             {
                 if(Age>=duration || !Area.Contains(mouse)) {Drop(); return true;}
@@ -225,15 +225,21 @@ namespace LittleCoal
                 }
             }
         }
-        // A separate cast samples the same joint rig without advancing desktop jobs.
-        internal void Cue(Act act,double time,double age,int side,double distance,bool run)
+        // Keep the desktop coordinates untouched while drawing in house coordinates.
+        internal void IndoorPose(Act act,double dt,double age,int side,double distance)
         {
-            Action=act; Facing=side; Time=time; Age=Math.Max(0,age);
-            duration=Duration(act); BlendTime=0; Running=run; stride=run?46:32;
+            Time+=dt;
+            if(Action!=act || Facing!=side)
+            {
+                if(Action!=Act.Held) Transition(.16,Facing!=side);
+                else BlendTime=0;
+            }
+            Action=act; Facing=side; Age=age;
+            duration=Duration(act); Running=Tiptoe=false; stride=32; Pace=1;
             Phase=Math.Abs(distance)*Math.PI/stride;
-            Seated=act==Act.Sleep || act==Act.Sit?1:0;
-            VX=act==Act.Walk?side*(run?165:85):0; Lean=VX/222;
-            Heart=0;
+            Seated=Limit(Seated+(act==Act.Sleep || act==Act.Sit?3:-5)*dt,0,1);
+            Lean=act==Act.Walk?side*.36:0;
+            Heart=Dust=Duck=Balance=Pressure=StopUntil=GazeX=GazeY=0;
         }
     }
 

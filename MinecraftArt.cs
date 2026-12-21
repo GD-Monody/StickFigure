@@ -38,7 +38,8 @@ namespace LittleCoal
         public static Bitmap Get(Block tile) { return cache[tile]; }
         // The entity atlas is rectangular. Keep it separate from the square
         // block cache so a missing optional sprite cannot disable construction.
-        internal static Bitmap Minecart, Rail, CartItem, NoteBlock, LampOff, Sword, Bow;
+        internal static Bitmap Minecart, Rail, CartItem, NoteBlock, LampOff;
+        internal static Bitmap Pig, Cat, Carrot, Fish, Heart, Note, Bubble, Brush, BrewingStand, Potion, Lever, Dust;
         static Bitmap Sprite(ZipArchive jar,string path,int width=16,int height=16)
         {
             try
@@ -106,8 +107,18 @@ namespace LittleCoal
                     CartItem=Sprite(jar,"item/minecart");
                     NoteBlock=Sprite(jar,"block/note_block");
                     LampOff=Sprite(jar,"block/redstone_lamp");
-                    Sword=Sprite(jar,"item/wooden_sword");
-                    Bow=Sprite(jar,"item/bow");
+                    Pig=Sprite(jar,"entity/pig/pig_temperate",64,64) ?? Sprite(jar,"entity/pig/pig",64,32);
+                    Cat=Sprite(jar,"entity/cat/cat_tabby",64,32) ?? Sprite(jar,"entity/cat/tabby",64,32);
+                    Carrot=Sprite(jar,"item/carrot");
+                    Fish=Sprite(jar,"item/cod");
+                    Heart=Sprite(jar,"particle/heart",8,8);
+                    Note=Sprite(jar,"particle/note",8,8);
+                    Bubble=Sprite(jar,"particle/bubble",8,8);
+                    Brush=Sprite(jar,"item/brush");
+                    BrewingStand=Sprite(jar,"block/brewing_stand");
+                    Potion=Sprite(jar,"item/potion");
+                    Lever=Sprite(jar,"block/lever");
+                    Dust=Sprite(jar,"block/redstone_dust_line0");
                 }
                 return true;
             }

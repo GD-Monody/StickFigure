@@ -5,7 +5,7 @@ try {
     $compiler = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     $sources = @('Desktop.cs','Motion.cs','Drawing.cs','Five.cs','Kinematics.cs','WindowMap.cs','Roaming.cs','Studio.cs','Decor.cs','Furnishings.cs')
     $sources += 'MinecraftArt.cs','Interiors.cs','UiMap.cs','Roll.cs','Construction.cs','Sofa.cs','Windmill.cs','CalculatorPlay.cs'
-    $sources += 'Sparring.cs','Life.cs','House.cs','Episodes.cs','Pastimes.cs'
+    $sources += 'Sparring.cs','Life.cs','House.cs','Stairs.cs','Pastimes.cs','Animals.cs'
     $wpf = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\WPF'
     $flags = @('/nologo','/codepage:65001','/optimize+','/win32manifest:app.manifest','/reference:System.Drawing.dll','/reference:System.Windows.Forms.dll','/reference:System.IO.Compression.dll')
     foreach ($assembly in @('UIAutomationClient.dll','UIAutomationTypes.dll','WindowsBase.dll')) {

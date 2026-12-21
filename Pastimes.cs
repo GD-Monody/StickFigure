@@ -9,13 +9,7 @@ namespace LittleCoal
         static void LifePose(Pet p,ref Pose d)
         {
             double t=p.Age;
-            if(p.Grip.HasValue)
-            {
-                d.RightHand=p.Grip.Value;
-                d.LeftHand=d.Chest+new V(12,19);
-                d.Chest+=new V(4,3);
-            }
-            else if(p.Action==Act.Ride || p.Action==Act.Hang)
+            if(p.Action==Act.Ride || p.Action==Act.Hang)
             {
                 bool ride=p.Action==Act.Ride;
                 V pin=new V(ride?19:0,ride?-100:-104);
@@ -51,27 +45,6 @@ namespace LittleCoal
             int i=(int)f;
             return (star[i]+(star[i+1]-star[i])*(f-i))*.49+new V(3,-34);
         }
-        internal static void Animal(Graphics g,float x,float y,double t,bool cat)
-        {
-            var state=g.Save();
-            g.TranslateTransform(x,y-(float)(Math.Abs(Sin(t*5))*2));
-            g.SmoothingMode=SmoothingMode.None;
-            Brush coat=cat?Brushes.Peru:Brushes.LightCoral;
-            Brush shade=cat?Brushes.SaddleBrown:Brushes.IndianRed;
-            int h=cat?10:14;
-            for(int i=-1;i<=1;i+=2)
-                g.FillRectangle(shade,7*i-2+(int)(3*i*Sin(8*t)),-9,5,9);
-            g.FillRectangle(coat,-12,-h-5,25,h);
-            g.FillRectangle(shade,12,-h-5,6,3);
-            g.FillRectangle(shade,16,-h-5-(cat?12:4),3,cat?14:6);
-            g.FillRectangle(coat,-20,-h-11,16,15);
-            if(cat) {g.FillRectangle(shade,-20,-h-15,4,5);g.FillRectangle(shade,-8,-h-15,4,5);}
-            g.FillRectangle(Brushes.Black,-19,-h-6,3,3);
-            g.FillRectangle(Brushes.Black,-10,-h-6,3,3);
-            g.FillRectangle(cat?Brushes.Bisque:Brushes.Pink,-17,-h-3,9,5);
-            g.FillRectangle(shade,-16,-h-2,2,2); g.FillRectangle(shade,-11,-h-2,2,2);
-            g.Restore(state);
-        }
         static void LifeProps(Graphics g,Pet p,Pose d)
         {
             if(p.Action!=Act.Hobby) return;
@@ -80,10 +53,7 @@ namespace LittleCoal
             switch(p.Member)
             {
                 case 0:
-                    Animal(g,40+(float)Sin(t*2)*9,0,t,false);
-                    Animal(g,75+(float)Sin(t*2-1)*5,0,t+.6,true);
-                    if(t<3) Decor.Tile(g,Block.Apple,(int)hand.X-6,(int)hand.Y-6,13);
-                    else Heart(g,new V(44,-42+Sin(t*4)*4),6);
+                    Feeding(g,hand,t);
                     break;
                 case 1:
                     Decor.Sprite(g,MinecraftArt.NoteBlock,32,-33,33);
@@ -91,36 +61,47 @@ namespace LittleCoal
                         double u=(t*.63+i*.25)%1;
                         V at=new V(45+13*Sin(i+u*5),-37-u*78);
                         Color c=Color.FromArgb((int)(255*Sin(Math.PI*u)),Pet.Colors[i]);
-                        Oval(g,c,at,4,3); Line(g,c,2,at+new V(3,0),at+new V(3,-12),at+new V(9,-9));
+                        Decor.Tinted(g,MinecraftArt.Note,(int)at.X-6,(int)at.Y-8,14,c);
                     }
                     break;
                 case 2:
                     double f=Pet.Limit(t*1.55,0,5);
                     Color ink=Color.FromArgb((int)(255*Pet.Limit((6-t)/1.6,0,1)),Pet.Colors[2]);
                     for(int i=0;i<f;i++) Line(g,ink,2.6,star[i],star[i]+(star[i+1]-star[i])*Math.Min(1,f-i));
-                    if(f<5) Line(g,Color.DimGray,3,hand,star[(int)f]+(star[(int)f+1]-star[(int)f])*(f-(int)f));
+                    if(f<5) {
+                        V tip=star[(int)f]+(star[(int)f+1]-star[(int)f])*(f-(int)f);
+                        var brush=g.Save();
+                        V diff=tip-hand;
+                        g.TranslateTransform((float)hand.X,(float)hand.Y);
+                        g.RotateTransform((float)(Math.Atan2(diff.Y,diff.X)*180/Math.PI+45));
+                        int w=(int)Math.Max(13,diff.Length);
+                        Decor.Sprite(g,MinecraftArt.Brush,-w/6,-5*w/6,w);
+                        g.Restore(brush);
+                    }
                     break;
                 case 3:
                     Decor.Tile(g,Block.Furnace,19,-32,32);
-                    g.FillRectangle(Brushes.DarkSlateGray,16,-47,38,16);
-                    g.FillRectangle(Brushes.MediumOrchid,19,-46,32,4);
-                    Line(g,Color.SaddleBrown,3,hand,new V(33-5*Sin(t*6),-43));
-                    for(int i=0;i<4;i++) {
-                        double u=(t+i*.25)%1;
-                        Oval(g,Color.FromArgb((int)(190*(1-u)),174,76,213),new V(41+6*Sin(i+t*3),-47-u*26),2+u,2+u);
+                    Decor.Sprite(g,MinecraftArt.BrewingStand,18,-64,32);
+                    for(int i=0;i<3;i++) {
+                        double u=(t+i*.33)%1;
+                        Decor.Sprite(g,MinecraftArt.Bubble,(int)(40+5*Sin(t*4+i)),(int)(-58-u*21),6);
                     }
-                    Decor.Tile(g,Block.NetherWart,57,-18,19);
-                    if(t>3.4) {
-                        Oval(g,Color.CadetBlue,d.LeftHand,8,8);
-                        Oval(g,Color.DarkViolet,d.LeftHand,6,6);
-                        Line(g,Color.SlateGray,6,d.LeftHand+new V(0,-6),d.LeftHand+new V(0,-10));
-                    }
+                    Decor.Tile(g,Block.NetherWart,(int)hand.X-6,(int)hand.Y-7,14);
+                    if(t>3.4) Decor.Sprite(g,MinecraftArt.Potion,(int)d.LeftHand.X-10,(int)d.LeftHand.Y-12,20);
                     break;
                 case 4:
                     bool on=Sin(t*4)>0;
                     Decor.Tile(g,Block.Stone,16,-33,33);
-                    Line(g,Color.DimGray,5,new V(32,-33),hand);
-                    Line(g,on?Color.Red:Color.Maroon,3,new V(49,-3),new V(62,-3));
+                    var state=g.Save();
+                    g.TranslateTransform(32,-33);
+                    g.RotateTransform((float)(14*Sin(t*4)));
+                    Decor.Sprite(g,MinecraftArt.Lever,-20,-40,40);
+                    g.Restore(state);
+                    state=g.Save();
+                    g.TranslateTransform(49,-3);
+                    g.RotateTransform(-90);
+                    Decor.Tinted(g,MinecraftArt.Dust,-7,0,14,on?Color.Red:Color.Maroon);
+                    g.Restore(state);
                     if(on) Decor.Tile(g,Block.LitLamp,62,-30,30);
                     else Decor.Sprite(g,MinecraftArt.LampOff,62,-30,30);
                     if(on) Oval(g,Color.FromArgb(54,255,205,69),new V(77,-15),22,22);

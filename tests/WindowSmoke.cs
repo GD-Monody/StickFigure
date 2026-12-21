@@ -137,20 +137,63 @@ namespace LittleCoal
                 using(var small=new HouseWindow(cast,homeRoom))
                 {
                     foreach(var actor in cast) actor.Show();
+                    homeRoom.Daily=false;
                     small.Open(); Application.DoEvents();
-                    bool inside=small.Showing && Array.TrueForAll(cast,d=>!d.Visible);
+                    bool empty=small.Showing && Array.TrueForAll(cast,d=>d.Visible);
+                    small.Admit(2);small.Admit(0);Application.DoEvents();
+                    bool mixed=small.ContainsMember(0) && small.ContainsMember(2) && !cast[0].Visible &&
+                        !cast[2].Visible && cast[4].Visible;
+                    small.ReturnMember(0);
+                    bool single=cast[0].Visible && !cast[2].Visible && small.Showing;
+                    for(int j=0;j<1800;j++) small.Step(.05);
+                    bool walkedOut=cast[2].Visible && !small.ContainsMember(2);
+                    foreach(var d in cast) {d.pet.Home();d.pet.Command(Act.Idle);}
+                    homeRoom.Daily=true;
+                    bool approached=false,jumped=false;
+                    for(int j=0;j<2200;j++)
+                    {
+                        small.Step(.01);
+                        foreach(var actor in cast) if(actor.pet.GoingInside)
+                        {
+                            approached|=actor.pet.Action==Act.Walk;
+                            jumped|=actor.pet.Action==Act.Jump;
+                            actor.pet.Step(.01,Point.Empty);
+                        }
+                    }
+                    int count=Array.FindAll(cast,d=>!d.Visible).Length;
+                    bool natural=approached && jumped && count>0 && count<5;
                     small.WindowState=FormWindowState.Minimized; Application.DoEvents();
                     bool outside=!small.Showing && Array.TrueForAll(cast,d=>d.Visible);
                     small.Open(); Application.DoEvents();
-                    bool restored=small.Showing && small.Visible && Array.TrueForAll(cast,d=>!d.Visible);
+                    small.Admit(3); Application.DoEvents();
                     small.Close(); Application.DoEvents();
                     bool closed=!small.Showing && !small.Visible && Array.TrueForAll(cast,d=>d.Visible);
-                    small.RunOutside(4); Application.DoEvents();
-                    bool train=small.Outside && Array.TrueForAll(cast,d=>!d.Visible);
-                    small.Return(); Application.DoEvents();
-                    bool passed=inside && outside && restored && closed && train && Array.TrueForAll(cast,d=>d.Visible);
-                    Console.WriteLine("House entry / minimize / restore / close / train: "+passed);
-                    if(!passed) return 1;
+                    Console.WriteLine("House empty / mixed / single / walk out / autonomous / minimize / close: {0} {1} {2} {3} {4} {5} {6}",
+                        empty,mixed,single,walkedOut,natural,outside,closed);
+                    if(!empty || !mixed || !single || !walkedOut || !natural || !outside || !closed) return 1;
+                    using(var popup=new PetMenu())
+                    {
+                        var parent=new ToolStripMenuItem("子菜单");
+                        popup.Items.Add(parent);
+                        parent.DropDownItems.Add("测试");
+                        var location=new Point(area.Left+100,area.Top+120);
+                        popup.Popup(cast[1],location);
+                        Application.DoEvents();
+                        parent.ShowDropDown(); Application.DoEvents();
+                        var sub=parent.DropDown.Bounds;
+                        popup.CheckOutside(new Point(sub.Left+6,sub.Top+6),true,false);
+                        bool kept=popup.Visible && parent.DropDown.Visible;
+                        popup.CheckOutside(new Point(area.Right-8,area.Bottom-8),true,false);
+                        bool clicked=!popup.Visible && !parent.DropDown.Visible;
+                        popup.Popup(cast[1],location);
+                        bool reopened=popup.Visible;
+                        small.Open(); Application.DoEvents();
+                        for(int j=0;j<12 && popup.Visible;j++){System.Threading.Thread.Sleep(20);Application.DoEvents();}
+                        bool lost=!popup.Visible;
+                        Console.WriteLine("Menu submenu / outside / reopen / switch windows: {0} {1} {2} {3}",kept,clicked,reopened,lost);
+                        if(!kept || !clicked || !reopened || !lost) return 1;
+                        small.Close();
+                    }
                 }
             }
             finally { foreach(var actor in cast) if(actor!=null) actor.Dispose(); }

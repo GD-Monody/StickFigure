@@ -711,6 +711,7 @@ namespace LittleCoal
             if(act==Act.Lineup) result=BlendPose(Lineup(m,t),result,Ease((a-1.6-m*.17)/.65));
             if(p.BlendTime>0 && p.Time-p.BlendStart<p.BlendTime)
                 result=BlendPose(p.Previous,result,Ease((p.Time-p.BlendStart)/p.BlendTime));
+            if(p.StairPosition.HasValue) StairPose(ref result,p.StairPosition.Value,p.Facing);
             return result;
         }
     }

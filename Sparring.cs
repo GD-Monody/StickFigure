@@ -120,7 +120,7 @@ namespace LittleCoal
             return true;
         }
 
-        internal double RoundTime { get { return Action==Act.Combo?Age:Partner==null?StageClock:Math.Min(SparTime,Partner.SparTime); } }
+        internal double RoundTime { get { return Action==Act.Combo?Age:Partner==null?0:Math.Min(SparTime,Partner.SparTime); } }
     }
 
     static partial class Drawing
