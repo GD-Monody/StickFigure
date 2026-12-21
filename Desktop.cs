@@ -579,7 +579,7 @@ namespace LittleCoal
         {
             Point anchor=new Point((int)pet.X,pet.Area.Top+pet.Area.Height/2);
             pet.Area=Screen.FromPoint(anchor).WorkingArea;
-            var ledges=WindowMap.Capture(pet.Area,pet.Scale,force);
+            var ledges=WindowMap.Capture(pet.Area,pet.Scale,force,pet.UiTrackKey);
             pet.SetLedges(ledges,group?WindowMap.Snapshot:null);
         }
 

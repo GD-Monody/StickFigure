@@ -31,6 +31,7 @@
 - `ScanWindow` 的收集上限从 64 提到 256，单窗口命中约 392 条、接受 93 个平台（DSH 实测）。原有 `Project` 的宽度、顶部分区与前窗遮挡切分不变。
 - 验证：`tests/UiChecks.cs` 新增 1 条断言（长文本和气泡尺寸可成为平台，短标签不行），`build.ps1 -Check` 345 项通过。实机探针确认 DSH 聊天区的“深度求索中，用时 …”文字已作为 `top=1211 x=864..1142` 的平台出现，并读取到侧栏、输入框与思考行按钮。探针运行时聊天消息正文都滚动在视口外（`IsOffscreen=true`），气泡矩形那条分支**尚未在实机可见消息上复验**；`UiChecks` 只验证纯函数门槛，气泡解析的正确性待消息进入视口后确认。
 - 入口：右键“爬上界面”，或自动漫游。程序只读取控件树的位置与类型；再次提醒从工作区直接运行的程序受低完整性限制看不到 DSH 进程，实机探针要复制到 `D:\应用\五色火柴人` 下运行。
+- 滚动跟随（同一轮追加）：`UiMap` 新增 `TrackLoop` 后台线程。`Desktop.RefreshLedges` 通过 `WindowMap.Capture(..., hot: pet.UiTrackKey)` 把当前站着或正在跳向的控件 `Key` 交给 `UiMap.Observe`；跟踪线程约每 20 ms（没有目标时 60 ms）只查询该元素 `IsOffscreen` 与 `BoundingRectangle`，更新 `Platform.Offset`（或置 `Hidden`），不重扫整棵树。`Visible` 持锁投影，`Project` 跳过 `Hidden` 平台；`Pet.UiTrackKey` 取 `support` 或 `destination` 的控件键。实机探针 `tests/_TrackProbe.cs`（WinForms 按钮每 20 ms 平滑移动，脚本 `tests/_trackrun.ps1` 把它们复制到安装目录运行）在 900 ms 内采到 48 个样本、平台 `Top` 变化 26 次、找不到平台 0 次（旧逻辑只在约 900 ms 一次的全量扫描时更新）。`tests/UiChecks.cs` 新增 1 条断言（平台跟随新矩形、标记 Hidden 后立即消失），`build.ps1 -Check` 通过 346 项。尚未在 DSH 聊天滚动时直接观察宠物是否完全贴住气泡，只验证了平台矩形刷新链路。
 
 ### 矿车外壁与贴图
 
@@ -52,10 +53,10 @@ Windows 应用程序日志曾有哔哩哔哩的 1002 挂起记录。怀疑启动
 
 ### 本次交付与复验
 
-- `.\build.ps1 -Check` 通过 345 项（本轮新增 1 条文字平台断言；动物 3D 渲染 6 条沿用）。上下楼各取 1,201 个进度值，检查支撑脚、摆动脚净空和腿长。六个角色版本检查脚间透明像素。另测访客独立出门、素材读取、门、风车、攀爬和窗口互动。
+- `.\build.ps1 -Check` 通过 346 项（文字平台断言 1 条 + 滚动跟随 1 条；动物 3D 渲染 6 条沿用）。上下楼各取 1,201 个进度值，检查支撑脚、摆动脚净空和腿长。六个角色版本检查脚间透明像素。另测访客独立出门、素材读取、门、风车、攀爬和窗口互动。
 - `.\tests\Check.exe --home` 生成 `home.png`、`tests\_stairs.png` 和 `tests\_feeding.png`，用于核对构图、连续脚步和动物头部。后两张在 Git 忽略目录规则内，可本地重新生成。
 - `.\build.ps1 -WindowSmoke` 通过真实窗口进出、混合留宿、走跳入门、最小化、关闭、沙发、攀爬、窗口内建造和切磋。菜单覆盖打开子菜单、外部点击判定、重新打开和切换窗口。外部点击的测试用坐标调用判定函数，未向第三方窗口注入鼠标输入。
-- 已核对桌面快捷方式、安装目录和 dist。程序 703488 字节，SHA-256 为 `276abda021e3761c568c1e2fb1bfb74897056abafc9b9b02019c6234399810ff`，三处哈希一致；启动后 PID 33464 响应正常。本轮把动物放大（猪 2.58、猫 2.13，x=56/117）并把透明图层宽改为 302，`UiMap` 增加文字/列表项与消息气泡平台（见上）。`build.ps1 -Check` 345 项通过；`build.ps1 -WindowSmoke` 在修正两处动物命中探针坐标（猪 48,−28；猫 114,−24，按新渲染实测）后通过。`tests\Check.exe <ffmpeg> --animals` 已重新生成并查看放大后的预览，`--home` 预览随后再生成。上一版侧视构建备份为 `tests\_before-textbubble-48d9584.exe`，更早的备份为 `tests\_before-sideview-9f6433e.exe`、`tests\_before-freehouse-e4e7695.exe`、`tests\_before-stairs-5d67d26.exe`。本机 EXE 和备份不随 Git 提交。
+- 已核对桌面快捷方式、安装目录和 dist。程序 705024 字节，SHA-256 为 `1bd63074b5b19ae8f2846373a76e6b90ec817bcdb3ffd6da44c3ff4e7cb011c0`，三处哈希一致；启动后 PID 23884 响应正常。本轮（承接 6b882f4）新增界面平台滚动实时跟随（`UiMap.TrackLoop`，见上）；`build.ps1 -Check` 346 项通过，`build.ps1 -WindowSmoke` 通过，移动按钮跟踪探针 900 ms 内 Top 更新 26 次。上一版构建备份为 `tests\_before-trackui-6b882f4.exe`。本机 EXE 和备份不随 Git 提交。
 
 ## 上一版 · 双人切磋和计算器互动（95d611b）
 

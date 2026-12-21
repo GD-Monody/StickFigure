@@ -174,12 +174,12 @@ namespace LittleCoal
             }
         }
 
-        public static Ledge[] Capture(Rectangle area,double scale,bool force)
+        public static Ledge[] Capture(Rectangle area,double scale,bool force,string hot=null)
         {
             RefreshFrames(force);
             Ledge[] shelves=Visible(windows,area,scale);
             if(!UiMap.Enabled) return shelves;
-            UiMap.Observe(Snapshot,area);
+            UiMap.Observe(Snapshot,area,hot);
             Ledge[] controls=UiMap.Visible(Snapshot,area,scale);
             if(controls.Length==0) return shelves;
             Ledge[] all=new Ledge[shelves.Length+controls.Length];

@@ -16,6 +16,8 @@ namespace LittleCoal
             public IntPtr Window;
             public string Key;
             public Rectangle Offset;
+            public AutomationElement Element;
+            public bool Hidden;
         }
 
         sealed class View
@@ -37,6 +39,8 @@ namespace LittleCoal
         static Thread worker;
         static long lastScan;
         static int generation;
+        static string trackKey;
+        static Thread tracker;
         static volatile bool enabled=true;
         internal static bool Enabled {
             get { return enabled; }
@@ -47,6 +51,7 @@ namespace LittleCoal
             generation++;
             view=null;
             latest=new Platform[0];
+            trackKey=null;
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -69,12 +74,13 @@ namespace LittleCoal
         }
         internal const int ScanInterval=900;
 
-        internal static void Observe(WindowFrame[] frames,Rectangle area)
+        internal static void Observe(WindowFrame[] frames,Rectangle area,string hot=null)
         {
             lock(gate)
             {
                 if(!Enabled || frames==null || frames.Length==0) { Clear(); return; }
                 view=new View { Frames=frames, Area=area, Generation=generation };
+                trackKey=hot;
                 if(worker==null || !worker.IsAlive)
                 {
                     worker=new Thread(Loop);
@@ -83,6 +89,74 @@ namespace LittleCoal
                     worker.Name="LittleCoal.UiMap";
                     worker.Start();
                 }
+                if(tracker==null || !tracker.IsAlive)
+                {
+                    tracker=new Thread(TrackLoop);
+                    tracker.IsBackground=true;
+                    tracker.Priority=ThreadPriority.BelowNormal;
+                    tracker.Name="LittleCoal.UiTrack";
+                    tracker.Start();
+                }
+            }
+        }
+
+        // Full scans are ~1 s apart and walk a whole window tree. While a pet stands
+        // on (or is jumping to) one platform, follow just that element's rectangle at
+        // ~50 Hz so scrolling text doesn't leave the pet hanging until the next scan.
+        static void TrackLoop()
+        {
+            while(true)
+            {
+                string hot;
+                lock(gate) { hot=trackKey; }
+                if(hot!=null) { try { RefreshHot(hot); } catch(Exception) { } }
+                Thread.Sleep(hot!=null?20:60);
+            }
+        }
+
+        static void RefreshHot(string key)
+        {
+            Platform target=null;
+            lock(gate)
+            {
+                for(int i=0;i<latest.Length;i++)
+                    if(latest[i].Key==key) { target=latest[i]; break; }
+            }
+            if(target==null || target.Element==null) return;
+            WindowFrame[] frames=WindowMap.Snapshot;
+            if(frames==null) return;
+            Rectangle host=Rectangle.Empty;
+            bool found=false;
+            for(int i=0;i<frames.Length;i++)
+                if(frames[i].Id==target.Window) { host=frames[i].Bounds; found=true; break; }
+            if(!found) return;
+            try
+            {
+                object off=target.Element.GetCurrentPropertyValue(AutomationElement.IsOffscreenProperty);
+                if(off is bool && (bool)off) { SetLive(target,true,Rectangle.Empty); return; }
+                object box=target.Element.GetCurrentPropertyValue(AutomationElement.BoundingRectangleProperty);
+                if(!(box is System.Windows.Rect)) return;
+                System.Windows.Rect r=(System.Windows.Rect)box;
+                if(double.IsNaN(r.X)||double.IsInfinity(r.X)||double.IsNaN(r.Y)||double.IsInfinity(r.Y)||
+                   double.IsNaN(r.Width)||double.IsInfinity(r.Width)||double.IsNaN(r.Height)||double.IsInfinity(r.Height)) return;
+                SetLive(target,false,new Rectangle((int)Math.Round(r.Left)-host.Left,(int)Math.Round(r.Top)-host.Top,
+                    (int)Math.Round(r.Width),(int)Math.Round(r.Height)));
+            }
+            catch(Exception) { }
+        }
+
+        static void SetLive(Platform target,bool hidden,Rectangle offset)
+        {
+            lock(gate)
+            {
+                if(!Enabled) return;
+                for(int i=0;i<latest.Length;i++)
+                    if(latest[i]==target)
+                    {
+                        target.Hidden=hidden;
+                        if(!hidden) target.Offset=offset;
+                        return;
+                    }
             }
         }
 
@@ -213,7 +287,7 @@ namespace LittleCoal
                         }
                         if(keys.ContainsKey(key)) continue;
                         keys[key]=true;
-                        into.Add(new Platform { Window=window.Id, Key=key, Offset=new Rectangle(left,top,width,height) });
+                        into.Add(new Platform { Window=window.Id, Key=key, Offset=new Rectangle(left,top,width,height), Element=el });
                         count++;
                     }
                     catch(Exception) { }
@@ -224,9 +298,7 @@ namespace LittleCoal
 
         internal static Ledge[] Visible(IList<WindowFrame> frames,Rectangle area,double scale)
         {
-            Platform[] platforms;
-            lock(gate) platforms=latest;
-            return Project(frames,area,scale,platforms);
+            lock(gate) return Project(frames,area,scale,latest);
         }
 
         // Turns scanned control rectangles into ledges for the current window layout.
@@ -246,7 +318,7 @@ namespace LittleCoal
                 for(int p=0;p<platforms.Length;p++)
                 {
                     Platform platform=platforms[p];
-                    if(platform.Window!=window.Id) continue;
+                    if(platform.Window!=window.Id || platform.Hidden) continue;
                     Rectangle r=platform.Offset;
                     r.Offset(bounds.Location);
                     Rectangle wall=r;

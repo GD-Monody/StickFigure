@@ -245,6 +245,15 @@ namespace LittleCoal
             }
             Check(UiMap.TextLedge(1312,79) && UiMap.TextLedge(553,102) && !UiMap.TextLedge(184,27) && !UiMap.TextLedge(51,28) && !UiMap.TextLedge(80,9),
                 "ui: long chat text becomes a platform while short labels do not");
+            var chatWin=Frame(81,100,200,700,700,false);
+            var chatBoxes=new[]{Box(chatWin,300,420,300,40,"chat")};
+            Ledge[] atRest=UiMap.Project(new[]{chatWin},area,1,chatBoxes);
+            chatBoxes[0].Offset=new Rectangle(chatBoxes[0].Offset.X,chatBoxes[0].Offset.Y+35,chatBoxes[0].Offset.Width,chatBoxes[0].Offset.Height);
+            Ledge[] scrolled=UiMap.Project(new[]{chatWin},area,1,chatBoxes);
+            chatBoxes[0].Hidden=true;
+            Ledge[] gone=UiMap.Project(new[]{chatWin},area,1,chatBoxes);
+            Check(atRest.Length==1 && atRest[0].Top==420 && scrolled.Length==1 && scrolled[0].Top==455 && gone.Length==0,
+                "ui: a tracked chat platform follows its live rectangle and hides when scrolled off");
         }
     }
 }

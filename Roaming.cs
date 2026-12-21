@@ -21,6 +21,16 @@ namespace LittleCoal
         public double Balance;
         public bool OnShelf { get { return support.Valid && !InWindow; } }
         public bool OnControl { get { return support.Valid && support.Control; } }
+
+        // While a pet stands on (or jumps toward) a UI-Automation platform, follow
+        // that element's live rectangle so scrolling content keeps the pet attached.
+        public string UiTrackKey {
+            get {
+                if(support.Valid && support.Control && !string.IsNullOrEmpty(support.Key)) return support.Key;
+                if(destination.Valid && destination.Control && !string.IsNullOrEmpty(destination.Key)) return destination.Key;
+                return null;
+            }
+        }
         public IntPtr StandingOn { get { return support.Id; } }
         // Pets on a window ledge, inside a client, climbing a window edge or
         // flying towards one belong to the window layer. The sofa sits in front
