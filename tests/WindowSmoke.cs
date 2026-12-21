@@ -138,6 +138,21 @@ namespace LittleCoal
                 {
                     foreach(var actor in cast) actor.Show();
                     homeRoom.Daily=false;
+                    var red=cast[0].pet;
+                    red.Area=area;
+                    red.X=area.Left+area.Width*.22;
+                    red.Pastime();
+                    for(int pass=0;pass<2;pass++)
+                    {
+                        red.Facing=pass==0?1:-1;
+                        red.Age=pass==0?1.4:4.6;
+                        for(int j=0;j<6;j++) {System.Threading.Thread.Sleep(20);Application.DoEvents();}
+                        var pig=new Point((int)(red.X+red.Facing*42*red.Scale),(int)(red.Y-19*red.Scale));
+                        var cat=new Point((int)(red.X+red.Facing*79*red.Scale),(int)(red.Y-13*red.Scale));
+                        bool rendered=WindowFromPoint(pig)==cast[0].Handle && WindowFromPoint(cat)==cast[0].Handle;
+                        Console.WriteLine("Pig and cat on the desktop layer, direction {0}: {1}",red.Facing,rendered);
+                        if(!rendered) return 1;
+                    }
                     small.Open(); Application.DoEvents();
                     bool empty=small.Showing && Array.TrueForAll(cast,d=>d.Visible);
                     small.Admit(2);small.Admit(0);Application.DoEvents();

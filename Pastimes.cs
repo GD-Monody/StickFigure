@@ -27,7 +27,13 @@ namespace LittleCoal
             else if(p.Action==Act.Hobby && p.Member!=1)
             {
                 if(p.Member==2) d.RightHand=SketchTip(t);
-                if(p.Member==0) d.RightHand=new V(23+6*Sin(t*5),-54+5*Sin(t*4));
+                if(p.Member==0)
+                {
+                    double offer=Beat(t%3.2,.11,.67,.87,1.56);
+                    d.Chest+=new V(4,2)*offer;
+                    d.Head+=new V(5,3)*offer;
+                    d.RightHand=new V(15+13*offer,-47-9*offer+2*Sin(4*t));
+                }
                 if(p.Member==3) d.RightHand=new V(26+6*Sin(t*6),-56+4*Sin(t*3));
                 if(p.Member==4) d.RightHand=new V(29+6*Sin(t*4),-57);
                 d.LeftHand=d.Chest+new V(-16,21+3*Sin(4*t));

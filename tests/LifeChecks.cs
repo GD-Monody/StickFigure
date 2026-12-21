@@ -11,6 +11,30 @@ namespace LittleCoal
             if(!pass) {Console.Error.WriteLine("FAIL "+name); throw new Exception(name);}
             Console.WriteLine("OK  life: "+name);
         }
+        public static void AnimalPreview(string encoder)
+        {
+            var red=new Pet(new Rectangle(0,0,1400,780),1,13,0);
+            red.Grab();
+            const int w=600,h=464;
+            using(var sheet=new Bitmap(1200,600))
+            using(var panel=Graphics.FromImage(sheet))
+            {
+                MotionChecks.Encode(encoder,"tests/_feeding3d.gif",w,h,192,delegate(Graphics g,int i){
+                    red.IndoorPose(Act.Hobby,1.0/30,i/30.0,1,0);
+                    g.Clear(Color.FromArgb(26,36,55));
+                    Drawing.Draw(g,red,134,437,4);
+                    if(i%16==0) {
+                        int x=i/16%3*400,y=i/48*150;
+                        var save=panel.Save();
+                        panel.SetClip(new Rectangle(x,y,400,150));
+                        panel.FillRectangle(Brushes.WhiteSmoke,x,y,400,150);
+                        Drawing.Draw(panel,red,x+3,y+142,3.85f);
+                        panel.Restore(save);
+                    }
+                });
+                sheet.Save("tests/_animal-poses.png",ImageFormat.Png);
+            }
+        }
         public static void Preview()
         {
             var area=new Rectangle(0,0,1400,780);
@@ -70,6 +94,52 @@ namespace LittleCoal
                 art.Save("tests/_feeding.png",ImageFormat.Png);
             }
         }
+        static void CheckAnimals()
+        {
+            var mesh=new AnimalRenderer(3);
+            using(var atlas=new Bitmap(4,2))
+            {
+                atlas.SetPixel(1,1,Color.Red);
+                atlas.SetPixel(2,1,Color.Lime);
+                var skin=new AnimalRenderer.Skin(atlas);
+                var near=new Rig3(20,-20,10);
+                var far=near.At(.5,0,2);
+                mesh.Box(skin,near,0,0,0,1,1,1,0,0);
+                mesh.Box(skin,far.Yaw(Math.PI*.5),0,0,0,1,1,1,0,0);
+                int front=mesh.Pixel(27,-15), edge=mesh.Pixel(32,-15);
+                Check(Color.FromArgb(front).R>180 && Color.FromArgb(edge).G>150,
+                    "front face occludes a rotated, differently textured side");
+                mesh.Clear();
+                mesh.Box(skin,far.Yaw(Math.PI*.5),0,0,0,1,1,1,0,0);
+                mesh.Box(skin,near,0,0,0,1,1,1,0,0);
+                Check(mesh.Pixel(27,-15)==front && mesh.Pixel(32,-15)==edge,"depth independent of submission order");
+            }
+            foreach(bool cat in new[]{false,true})
+            {
+                bool aligned=true,inside=true;
+                double low=-999,high=999;
+                for(int i=0;i<192;i++)
+                {
+                    mesh.Clear();
+                    var m=Drawing.ModelAnimal(mesh,i/30.0,cat);
+                    low=Math.Max(low,m.Y); high=Math.Min(high,m.Y);
+                    int x=(int)Math.Round(m.X),y=(int)Math.Round(m.Y);
+                    bool found=false;
+                    for(int a=x-2;a<=x+2;a++) for(int b=y-2;b<=y+2;b++) found|=mesh.Pixel(a,b)!=0;
+                    aligned&=found;
+                    for(int j=-44;j<2;j++) inside&=mesh.Pixel(10,j)==0 && mesh.Pixel(100,j)==0;
+                    for(int j=10;j<=100;j++) inside&=mesh.Pixel(j,-44)==0 && mesh.Pixel(j,1)==0;
+                    if(!inside) {
+                        for(int j=-44;j<2;j++) if(mesh.Pixel(100,j)!=0) Console.Error.WriteLine("right boundary at frame "+i+" y "+j);
+                        for(int j=10;j<=100;j++) if(mesh.Pixel(j,-44)!=0 || mesh.Pixel(j,1)!=0) Console.Error.WriteLine("vertical boundary at frame "+i+" x "+j);
+                        break;
+                    }
+                }
+                string species=cat?"cat":"pig";
+                Check(inside,species+" stays inside transparent layer for the full feeding cycle");
+                Check(aligned && low-high>3,species+" moving mouth follows the head mesh");
+            }
+        }
         static void CheckStairs()
         {
             for(int side=-1;side<=1;side+=2)
@@ -101,6 +171,7 @@ namespace LittleCoal
         public static void Run()
         {
             CheckStairs();
+            CheckAnimals();
             var area=new Rectangle(0,0,1400,780);
             using(var image=new Bitmap(200,160))
             using(var g=Graphics.FromImage(image))

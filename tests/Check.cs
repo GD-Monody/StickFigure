@@ -127,6 +127,7 @@ namespace LittleCoal
         static void Main(string[] args)
         {
             UiMap.Enabled=false;
+            if(args.Length==2 && args[1]=="--animals") {LifeChecks.AnimalPreview(args[0]);return;}
             if(args.Length==1 && args[0]=="--home") {LifeChecks.Preview();return;}
             using (var tray=Desktop.MakeIcon(true))
             using (var image=tray.ToBitmap())
