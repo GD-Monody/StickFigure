@@ -42,11 +42,12 @@ namespace LittleCoal
         }
     }
 
-    // The clipped pet layer is only 202 logical pixels wide. Rasterize just
-    // the animal area, using the current desktop/house zoom for supersampling.
+    // The pet layer is now 302 logical pixels wide (302x202), so the pig and
+    // cat can be drawn larger side by side. Rasterize just the animal area,
+    // using the current desktop/house zoom for supersampling.
     sealed class AnimalRenderer
     {
-        const int Left=10,Top=-44,Width=91,Height=46;
+        internal const int Left=10,Top=-56,Width=141,Height=58;
         readonly int samples,width,height;
         readonly int[] pixels;
         readonly float[] depth;

@@ -92,7 +92,7 @@ namespace LittleCoal
         Bitmap bitmap;
         Graphics graphics;
         int side,height;
-        public Layer(double scale):this((int)Math.Ceiling(202*scale),(int)Math.Ceiling(202*scale)) {}
+        public Layer(double scale):this((int)Math.Ceiling(302*scale),(int)Math.Ceiling(202*scale)) {}
         public Layer(int width,int rows)
         {
             side=width;

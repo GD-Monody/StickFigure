@@ -243,6 +243,8 @@ namespace LittleCoal
                 Check(jumped && attached==(height==185) && actor.OnControl && actor.Y==330,
                     "ui: respect actual control height "+height);
             }
+            Check(UiMap.TextLedge(1312,79) && UiMap.TextLedge(553,102) && !UiMap.TextLedge(184,27) && !UiMap.TextLedge(51,28) && !UiMap.TextLedge(80,9),
+                "ui: long chat text becomes a platform while short labels do not");
         }
     }
 }

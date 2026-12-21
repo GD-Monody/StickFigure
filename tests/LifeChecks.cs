@@ -15,20 +15,20 @@ namespace LittleCoal
         {
             var red=new Pet(new Rectangle(0,0,1400,780),1,13,0);
             red.Grab();
-            const int w=600,h=464;
+            const int w=640,h=480;
             using(var sheet=new Bitmap(1200,600))
             using(var panel=Graphics.FromImage(sheet))
             {
                 MotionChecks.Encode(encoder,"tests/_feeding3d.gif",w,h,192,delegate(Graphics g,int i){
                     red.IndoorPose(Act.Hobby,1.0/30,i/30.0,1,0);
                     g.Clear(Color.FromArgb(26,36,55));
-                    Drawing.Draw(g,red,134,437,4);
+                    Drawing.Draw(g,red,96,440,3.5f);
                     if(i%16==0) {
                         int x=i/16%3*400,y=i/48*150;
                         var save=panel.Save();
                         panel.SetClip(new Rectangle(x,y,400,150));
                         panel.FillRectangle(Brushes.WhiteSmoke,x,y,400,150);
-                        Drawing.Draw(panel,red,x+3,y+142,3.85f);
+                        Drawing.Draw(panel,red,x,y+142,2.5f);
                         panel.Restore(save);
                     }
                 });
@@ -127,11 +127,12 @@ namespace LittleCoal
                     bool found=false;
                     for(int a=x-2;a<=x+2;a++) for(int b=y-2;b<=y+2;b++) found|=mesh.Pixel(a,b)!=0;
                     aligned&=found;
-                    for(int j=-44;j<2;j++) inside&=mesh.Pixel(10,j)==0 && mesh.Pixel(100,j)==0;
-                    for(int j=10;j<=100;j++) inside&=mesh.Pixel(j,-44)==0 && mesh.Pixel(j,1)==0;
+                    int right=AnimalRenderer.Left+AnimalRenderer.Width-1, bottom=AnimalRenderer.Top+AnimalRenderer.Height-1;
+                    for(int j=AnimalRenderer.Top;j<=bottom;j++) inside&=mesh.Pixel(AnimalRenderer.Left,j)==0 && mesh.Pixel(right,j)==0;
+                    for(int j=AnimalRenderer.Left;j<=right;j++) inside&=mesh.Pixel(j,AnimalRenderer.Top)==0 && mesh.Pixel(j,bottom)==0;
                     if(!inside) {
-                        for(int j=-44;j<2;j++) if(mesh.Pixel(100,j)!=0) Console.Error.WriteLine("right boundary at frame "+i+" y "+j);
-                        for(int j=10;j<=100;j++) if(mesh.Pixel(j,-44)!=0 || mesh.Pixel(j,1)!=0) Console.Error.WriteLine("vertical boundary at frame "+i+" x "+j);
+                        for(int j=AnimalRenderer.Top;j<=bottom;j++) if(mesh.Pixel(right,j)!=0) Console.Error.WriteLine("right boundary at frame "+i+" y "+j);
+                        for(int j=AnimalRenderer.Left;j<=right;j++) if(mesh.Pixel(j,AnimalRenderer.Top)!=0 || mesh.Pixel(j,bottom)!=0) Console.Error.WriteLine("vertical boundary at frame "+i+" x "+j);
                         break;
                     }
                 }

@@ -30,7 +30,7 @@ namespace LittleCoal
         static readonly ControlType[] kinds={
             ControlType.Button,ControlType.TabItem,ControlType.MenuItem,ControlType.CheckBox,
             ControlType.RadioButton,ControlType.ComboBox,ControlType.Edit,ControlType.ToolBar,
-            ControlType.MenuBar,ControlType.Slider,ControlType.Tab
+            ControlType.MenuBar,ControlType.Slider,ControlType.Tab,ControlType.Text,ControlType.ListItem
         };
         static Platform[] latest=new Platform[0];
         static View view;
@@ -126,6 +126,27 @@ namespace LittleCoal
             lock(gate) { if(Enabled && generation==current.Generation) latest=result; }
         }
 
+        // Long wrapped chat text (outside a bubble container) is a solid strip a pet
+        // can stand on. Short labels, timestamps and button captions stay labels.
+        internal static bool TextLedge(int width,int height)
+        {
+            return width>=200 && height>=16 && height<=600 && width<=2000;
+        }
+        // The chat bubbles are plain Groups in the ControlView tree; only the RawView
+        // keeps the class name (e.g. ve6bba_bubble) around the message text.
+        static AutomationElement BubbleOf(AutomationElement el)
+        {
+            AutomationElement walk=el;
+            for(int i=0;i<4 && walk!=null;i++)
+            {
+                try { walk=TreeWalker.RawViewWalker.GetParent(walk); } catch(Exception) { return null; }
+                if(walk==null) return null;
+                string cls=walk.GetCurrentPropertyValue(AutomationElement.ClassNameProperty) as string;
+                if(!string.IsNullOrEmpty(cls) && cls.IndexOf("bubble",StringComparison.OrdinalIgnoreCase)>=0) return walk;
+            }
+            return null;
+        }
+
         static void ScanWindow(WindowFrame window,List<Platform> into)
         {
             // A window that is still loading may not answer window messages; walking its
@@ -144,7 +165,7 @@ namespace LittleCoal
                 if(hits==null || hits.Count==0) return;
                 var keys=new Dictionary<string,bool>();
                 int count=0;
-                for(int i=0;i<hits.Count && count<64;i++)
+                for(int i=0;i<hits.Count && count<256;i++)
                 {
                     try
                     {
@@ -159,6 +180,26 @@ namespace LittleCoal
                         int left=(int)Math.Round(r.Left)-window.Bounds.Left;
                         int top=(int)Math.Round(r.Top)-window.Bounds.Top;
                         int width=(int)Math.Round(r.Width), height=(int)Math.Round(r.Height);
+                        ControlType hitType=el.GetCurrentPropertyValue(AutomationElement.ControlTypeProperty) as ControlType;
+                        if(hitType==ControlType.Text)
+                        {
+                            AutomationElement bubble=null;
+                            try { bubble=BubbleOf(el); } catch(Exception) { }
+                            if(bubble!=null)
+                            {
+                                object bubbleBox=bubble.GetCurrentPropertyValue(AutomationElement.BoundingRectangleProperty);
+                                if(!(bubbleBox is System.Windows.Rect)) continue;
+                                System.Windows.Rect br=(System.Windows.Rect)bubbleBox;
+                                if(double.IsNaN(br.X)||double.IsInfinity(br.X)||double.IsNaN(br.Y)||double.IsInfinity(br.Y)||
+                                   double.IsNaN(br.Width)||double.IsNaN(br.Height)) continue;
+                                left=(int)Math.Round(br.Left)-window.Bounds.Left;
+                                top=(int)Math.Round(br.Top)-window.Bounds.Top;
+                                width=(int)Math.Round(br.Width); height=(int)Math.Round(br.Height);
+                                el=bubble;
+                            }
+                            else if(!TextLedge(width,height)) continue;
+                        }
+                        else if(hitType==ControlType.ListItem && !TextLedge(width,height)) continue;
                         if(width<18 || height<8 || width>4000 || height>2000) continue;
                         if(top<-8 || top>window.Bounds.Height || left+width<0 || left>window.Bounds.Width) continue;
                         string key=null;

@@ -115,7 +115,7 @@ namespace LittleCoal
             {
                 double u=Limit((Math.Min(Age,4-Age)-.32)*1.65,0,1);
                 int cut=(int)Math.Round(104*Scale*u);
-                g.SetClip(new Rectangle(0,0,(int)Math.Ceiling(202*Scale),Math.Max(0,(int)(154*Scale)-cut)),CombineMode.Intersect);
+                g.SetClip(new Rectangle(0,0,(int)Math.Ceiling(302*Scale),Math.Max(0,(int)(154*Scale)-cut)),CombineMode.Intersect);
             }
             if(hiding && Action==Act.Look && Age>.45)
             {
