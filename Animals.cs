@@ -84,9 +84,11 @@ namespace LittleCoal
             double lift=Beat(part,.15,.99,1.42,2.04);
             double chew=Beat(part,1.37,1.67,2.07,2.51)*(.63+.37*Sin(21*t));
             double scale=cat?1.42:1.72;
-            double yaw=(cat?54:56)*Degree;
-            double pitch=12*Degree;
-            double x=cat?80:44;
+            // Straight side elevation: the camera looks along the model's X
+            // axis (yaw 90°) with no tilt, so both animals read as profiles.
+            double yaw=90*Degree;
+            double pitch=0;
+            double x=cat?77:44;
             // Project the nearest front hoof onto the taskbar or room floor.
             double near=(cat?2.15:5)*Math.Sin(yaw)+(cat?6:7)*Math.Cos(yaw);
             var body=new Rig3(x,-near*scale*Math.Sin(pitch),scale).Pitch(pitch).Yaw(yaw).At(0,0,-2.15*Approach(part));
