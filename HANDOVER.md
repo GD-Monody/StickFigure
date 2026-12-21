@@ -22,6 +22,7 @@
 - `Drawing.ModelAnimal(mesh,t,cat)` 返回动物嘴部在宠物本地坐标中的位置。小红喂食时右手先递出（`Pastimes.cs`：`offer=Beat(t%3.2,.11,.67,.87,1.56)`，右手 x=15+13·offer、y=−47−9·offer），胡萝卜/鳕鱼从手飞向嘴边，动物抬头接食，随后冒心。`AnimalPreview`（`Check.exe <ffmpeg> --animals`）生成 `tests/_feeding3d.gif` 与 `tests/_animal-poses.png` 供人工查看。
 - `tests/LifeChecks.cs` 的 `CheckAnimals` 新增 6 条断言：正面遮挡旋转后的另一面（1）、交换提交顺序后深度结果不变（1）、猪/猫整个喂食周期不超出透明图层区域（2）、嘴部坐标在每一帧都落在渲染出的像素上且上下移动（2）。
 - `tests/WindowSmoke.cs` 新增两条真实窗口检查：喂食时小猪和虎斑猫的位置都能通过 `WindowFromPoint` 命中宠物窗口（左右两个朝向各一次），说明动物可被鼠标点到、没有被透明裁掉。已实测通过。
+- 未验证项：没有在不同 DPI、缩放或高负载桌面上长时间观察动物的完整喂食循环；当前只有 344 项自动断言、真实窗口命中检查、`tests/_animal-poses.png` 关键帧和 `tests/_feeding3d.gif` 预览作为依据。动物在窗口层、小屋遮挡和拖动等场景下的外观未逐一截图复核。
 
 ### 矿车外壁与贴图
 
