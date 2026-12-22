@@ -178,13 +178,18 @@ namespace LittleCoal
         {
             RefreshFrames(force);
             Ledge[] shelves=Visible(windows,area,scale);
-            if(!UiMap.Enabled) return shelves;
-            UiMap.Observe(Snapshot,area,hot);
-            Ledge[] controls=UiMap.Visible(Snapshot,area,scale);
-            if(controls.Length==0) return shelves;
-            Ledge[] all=new Ledge[shelves.Length+controls.Length];
+            Ledge[] controls=new Ledge[0];
+            if(UiMap.Enabled)
+            {
+                UiMap.Observe(Snapshot,area,hot);
+                controls=UiMap.Visible(Snapshot,area,scale);
+            }
+            Ledge[] icons=DesktopIconsMap.Ledges(area,scale);
+            if(controls.Length==0 && icons.Length==0) return shelves;
+            Ledge[] all=new Ledge[shelves.Length+controls.Length+icons.Length];
             shelves.CopyTo(all,0);
             controls.CopyTo(all,shelves.Length);
+            icons.CopyTo(all,shelves.Length+controls.Length);
             return all;
         }
 

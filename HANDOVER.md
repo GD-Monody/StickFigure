@@ -24,6 +24,15 @@
 - `tests/WindowSmoke.cs` 新增两条真实窗口检查：喂食时小猪和虎斑猫的位置都能通过 `WindowFromPoint` 命中宠物窗口（左右两个朝向各一次），说明动物可被鼠标点到、没有被透明裁掉。已实测通过。
 - 未验证项：没有在不同 DPI、缩放或高负载桌面上长时间观察动物的完整喂食循环；当前只有 345 项自动断言、真实窗口命中检查、`tests/_animal-poses.png` 关键帧和 `tests/_feeding3d.gif` 预览作为依据。放大后的动物只在 1.0 缩放下看过关键帧，其他缩放和 DPI 未逐一复验。动物在窗口层、小屋遮挡和拖动等场景下的外观未逐一截图复核。
 
+### 桌面图标平台（本轮 · 继续 GPT 未完成的“站到桌面图标上”）
+
+- 用户入口：角色在桌面时右键 →“更多动作”→“爬上界面”，或空闲时自主逛窗口/界面。现在 `WindowMap.Capture` 的 `surfaces` 除了窗口外沿与 UIA 控件，还包括桌面图标顶边。`OpenClimb`/`ClimbUi` 选中图标后会按现有控制平台流程跳上去，落在图标顶沿后可站、可走（限制在图标宽度内）、会照常做日常小动作。
+- 实现：新文件 `Icons.cs`（`DesktopIconsMap`）。桌面的 ListView 在本机 UIA 拿不到任何图标项（详见 b183 研究），改用资源管理器保存的网格布局：`HKCU\Software\Microsoft\Windows\Shell\Bags\1\Desktop` 的 `IconLayouts` 二进制值。末尾 `count` 条 10 字节记录，每条含列/行 token；token 通过 `TokenMap()`（0=1，16256=2，随后 shift=7-bitlen(i-2)+1 累加）还原成 1 基 rank，减 1 得行列。
+- 几何（2560×1600 @150% 实测标定，乘 `scale`）：图标列距 115.5、首列中心 x=57；行距 147.3、首行中心 y≈41.5（上沿 15）。96 DPI 基值：`cx=(38+77*col)*scale`，`cy=(27.33+98.13*row)*scale`，`top=(10+98.13*row)*scale`，半宽 `30*scale`。过滤：中心要在工作区内；且与 UIA 控件同样要求 `top >= area.Top+108*scale` 和 `top <= area.Bottom-20*scale`（贴屏幕顶的首行图标会把人画到屏幕外，不能站）。
+- 图标 `Ledge`：`new Ledge(IconLayerId=0x1C01, area, Left, Right, top, "icon:col:row", Wall=高 1 的矩形)`：`Inside=true/Control=true/Frame=area`，Wall 高度 1 不满足攀墙条件，只能从上方落脚。`Interiors.ClipToWindow` 对 `floor.Id==DesktopIconsMap.IconLayerId` 直接 return，不按普通窗口裁剪，这样宠物站在图标上仍显示在所有普通窗口之上（不改变透明度裁剪的其他路径）。`WindowMap.Capture` 把图标 ledge 与 shelves、controls 合并返回，且不受 `UiMap.Enabled` 影响。`build.ps1` 的 `$sources` 已加入 `Icons.cs`。
+- 实际验证：`build.ps1 -Check` 通过 346 项；临时探针 `tests/_IconProbe.cs`（从 2560×1528 工作区、150% 的当前桌面）：`DesktopIconsMap.Ledges` 返回 33 个图标 ledge（过滤前 53 条记录、其中 10 个首行被头部空间过滤）；宠物从任务栏 `ClimbUi()` 出发（Windup → 跳），第 142 tick 落在 `icon:0:3` 的 top=457 上：`X=70.5 OnControl=True InWindow=True`，之后 500 tick 仍站在该图标上（act=Scratch，X 在图标内）。
+- 未验证 / 限制：未做真实屏幕视频核对；未验证不同 DPI、图标大小/间距设置、多显示器不同 DPI 或图标被重排后的实时跟随（`IconLayouts` 是资源管理器实现细节，非官方 API，失败无图标时优雅返回空）；仍可“跳上”图标（与 UIA 控件同一 `ClimbUi` 流程，非一段段攀爬竖墙）。`tests/_IconProbe.*` 与 `tests/_iconlayouts.bin` 等是临时探针，未纳入正式测试；交接计数仍为 346 项（本轮没有新增正式断言）。
+
 ### 聊天文字气泡平台（UiMap，本轮）
 
 - `UiMap.cs` 的控件类型加入 `ControlType.Text` 与 `ControlType.ListItem`。文字只有在宽度 200..2000、高度 16..600 时才成为平台（`TextLedge`），避免把小标签当台阶。

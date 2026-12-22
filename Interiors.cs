@@ -179,6 +179,7 @@ namespace LittleCoal
         public void ClipToWindow(Graphics g,Point origin)
         {
             Ledge floor=InWindow?support:destination;
+            if(floor.Id==DesktopIconsMap.IconLayerId) return;
             if(!floor.Inside || (!InWindow && (!Air || VY<0))) return;
             Rectangle rect=floor.Frame;
             rect.Offset(-origin.X,-origin.Y);
